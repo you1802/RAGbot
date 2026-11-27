@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org" lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <!-- csrfトークンとヘッダー -->
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <title>RAGボットデモログイン画面</title>
+</head>
+<body>
+
+<div class="login-container">
+    <h2>RAGボットデモログイン画面</h2>
+
+    <!-- ログインフォーム -->
+    <form id="login-form">
+        <div class="form-group">
+            <label for="username">ユーザー名</label>
+            <input type="text" id="username" name="username" required autofocus />
+        </div>
+
+        <div class="form-group">
+            <label for="password">パスワード</label>
+            <input type="password" id="password" name="password" required />
+        </div>
+
+        <p id="error-message" style="display: none; color: red;"></p>
+
+        <button id="login-button" type="submit">ログイン</button>
+    </form>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const form = document.getElementById('login-form');
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const errorMessage = document.getElementById('error-message');
+        const loginButton = document.getElementById('login-button');
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+
+            // 前回のエラーを消す
+            errorMessage.textContent = '';
+            errorMessage.style.display = 'none';
+            loginButton.disabled = true;
+
+            try {
+                // ヘッダーのmetaタグからCSRFトークンとヘッダー名を取得
+                const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
+                const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
+
+                const headers = {
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                };
+                if (csrfToken && csrfHeader) {
+                    headers[csrfHeader] = csrfToken;
+                }
+
+                // AJAXでログイン処理
+                const loginResponse = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: headers,
+                    credentials: 'same-origin',
+                    body: new URLSearchParams({
+                        username: usernameInput.value,
+                        password: passwordInput.value
+                    })
+                });
+
+                const loginResult = await loginResponse.json();
+
+                // code=200 以外は失敗
+                if (loginResult.code === 200) {
+                    window.location.href = loginResult.auth === 'admin' ? '/admin/home' : '/user/home';
+                } else {
+                    errorMessage.textContent = 'ユーザー名またはパスワードが一致しません。';
+                    errorMessage.style.display = 'block';
+                }
+
+            } catch (error) {
+                errorMessage.textContent = 'ログイン処理中にエラーが発生しました。時間をおいて再度お試しください。';
+                errorMessage.style.display = 'block';
+            } finally {
+                loginButton.disabled = false;
+            }
+        });
+    });
+</script>
+
+</body>
+</html>

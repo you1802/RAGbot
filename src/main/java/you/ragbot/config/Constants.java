@@ -1,0 +1,28 @@
+package you.ragbot.config;
+
+public class Constants {
+    // -------- エンドポイント ---------
+    public static final String LOGIN_PAGE = "/login";
+    public static final String USER_PAGE = "/user/home";
+    public static final String ADMIN_PAGE = "/admin/home";
+
+    // -------- API --------
+    public static final String LOGIN_PATH = "/api/login";
+
+    // -------- user専用 -------
+    public static final String CHAT_PATH = "/user/api/chat";
+    public static final String CONVERSIONS_PATH = "/user/api/conversations";
+    public static final String DELETE_CONVERSION_PATH = "/user/api/delete_conversation";
+
+    // -------- admin専用 --------
+    public static final String UPLOAD_PATH = "/admin/api/upload";
+    public static final String DOCUMENT_PATH = "/admin/api/document";
+    public static final String DOCUMENT_STATUS_PATH = "/admin/api/document_status";
+    public static final String DELETE_DOCUMENT_PATH = "/admin/api/document";
+
+    // -------- 権限 --------
+    public static final String AUTH_USER = "USER";
+    public static final String AUTH_ADMIN = "ADMIN";
+
+    // --------
+}
