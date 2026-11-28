@@ -94,6 +94,12 @@
 			<artifactId>spring-ai-starter-model-google-genai-embedding</artifactId>
 		</dependency>
 
+		<dependency>
+			<groupId>org.apache.tika</groupId>
+			<artifactId>tika-core</artifactId>
+			<version>4.2.0</version>
+		</dependency>
+
 		<!-- 以下テスト用 -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
