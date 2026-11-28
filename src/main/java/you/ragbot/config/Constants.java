@@ -1,5 +1,8 @@
 package you.ragbot.config;
 
+/**
+ * 共通定数のクラス
+ */
 public class Constants {
     // -------- エンドポイント ---------
     public static final String LOGIN_PAGE = "/login";
@@ -15,14 +18,15 @@ public class Constants {
     public static final String DELETE_CONVERSION_PATH = "/user/api/delete_conversation";
 
     // -------- admin専用 --------
-    public static final String UPLOAD_PATH = "/admin/api/upload";
-    public static final String DOCUMENT_PATH = "/admin/api/document";
+    public static final String UPLOAD_DOCUMENT_PATH = "/admin/api/document_upload";
+    public static final String DOCUMENT_DATA_PATH = "/admin/api/document";
     public static final String DOCUMENT_STATUS_PATH = "/admin/api/document_status";
-    public static final String DELETE_DOCUMENT_PATH = "/admin/api/document";
+    public static final String DELETE_DOCUMENT_PATH = "/admin/api/document_delete";
 
     // -------- 権限 --------
     public static final String AUTH_USER = "USER";
     public static final String AUTH_ADMIN = "ADMIN";
 
-    // --------
+    // -------- その他設定用定数 --------
+    public static final String DOCUMENTS_PATH = "documents"; //文書の実態の保存場所
 }
