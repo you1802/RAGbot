@@ -98,6 +98,15 @@ public class DocumentService {
     }
 
     /**
+     * アップロードしたドキュメント一覧を取得する
+     * @return ドキュメントの情報リスト
+     */
+    @IsAdmin
+    public List<Document> getDocuments() {
+        return documentRepository.findAll();
+    }
+
+    /**
      * ファイル名をサニタイズする
      * @param filename ファイル名
      * @return 無害化されたファイル名
