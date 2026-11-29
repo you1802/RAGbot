@@ -8,6 +8,9 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
+/**
+ * ユーザーアカウントのエンティティ
+ */
 @Entity
 @Table(name = "users")
 @Data
@@ -17,9 +20,9 @@ import java.time.LocalDateTime;
 public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private long id;
-    private String username;
-    private String passwordHash;
-    private String role;
-    LocalDateTime createdAt;
+    private long id; // 固有ID
+    private String username; // ユーザー名
+    private String passwordHash; // ハッシュ化したパスワード
+    private String role; // 権限
+    private LocalDateTime createdAt; // 作成日時
 }

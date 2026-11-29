@@ -8,6 +8,9 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
+/**
+ * アップロードしたドキュメントの情報用エンティティ
+ */
 @Entity
 @Table(name = "documents")
 @Data
@@ -24,11 +27,11 @@ public class Document {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private long id;
-    private String filename;
-    private long fileSize;
-    private String uploadedBy;
-    private LocalDateTime createdAt;
+    private long id; // 固有のID
+    private String filename; // ファイル名
+    private long fileSize; // ファイルサイズ
+    private String uploadedBy; // アップロードしたユーザー名
+    private LocalDateTime createdAt; // アップロード日時
 
     @Enumerated(EnumType.STRING) // statusは文字列でDBに保存する
     private Status status;

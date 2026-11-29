@@ -68,6 +68,12 @@
 			<scope>runtime</scope>
 		</dependency>
 
+		<!-- ハイバネートでベクトル型を扱うためのモジュール -->
+		<dependency>
+			<groupId>org.hibernate.orm</groupId>
+			<artifactId>hibernate-vector</artifactId>
+		</dependency>
+
 		<!-- ロンボク -->
 		<dependency>
 			<groupId>org.projectlombok</groupId>
@@ -94,6 +100,7 @@
 			<artifactId>spring-ai-starter-model-google-genai-embedding</artifactId>
 		</dependency>
 
+		<!-- MIME判別 -->
 		<dependency>
 			<groupId>org.apache.tika</groupId>
 			<artifactId>tika-core</artifactId>
