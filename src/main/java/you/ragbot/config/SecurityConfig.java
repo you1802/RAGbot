@@ -38,7 +38,8 @@ public class SecurityConfig {
 
                 // ------ ログイン関係の設定 ------
                 .formLogin(login -> login
-                        .loginPage(LOGIN_PATH) // ログイン用APIのパスを設定
+                        .loginPage(LOGIN_PAGE) // ログインページ
+                        .loginProcessingUrl(LOGIN_PATH) // ログイン用APIのパスを設定
 
                         // -------- ログイン成功時 --------
                         .successHandler((_, response, authentication) -> {
