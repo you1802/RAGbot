@@ -33,7 +33,7 @@ public class Constants {
     public static final String DOCUMENTS_PATH = "documents"; // 文書の実態の保存場所
 
     public static final Set<String> ALLOWED_MIME_TYPES = Set.of( // 許可されたMIMEタイプ
-            "text/plain",
-            "application/pdf"
+            "text/plain", // テキスト
+            "application/pdf" // PDF
     );
 }

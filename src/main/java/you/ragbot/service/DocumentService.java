@@ -8,7 +8,6 @@ import you.ragbot.dto.UploadResult;
 import you.ragbot.entity.Document;
 import you.ragbot.exception.DocumentSaveFailException;
 import you.ragbot.repository.DocumentRepository;
-import you.ragbot.security.CustomUserDetails;
 import you.ragbot.security.annotation.IsAdmin;
 
 import java.io.IOException;
@@ -30,11 +29,11 @@ public class DocumentService {
     /**
      * ファイル形式のチェックなどを行い適正ならアップロード処理を行うメソッド。
      * @param files マルチパートファイルリスト
-     * @param user ユーザーディテール
+     * @param username ユーザー名
      * @return 結果のリスト
      */
     @IsAdmin
-    public List<UploadResult> uploadDocuments(List<MultipartFile> files, CustomUserDetails user) {
+    public List<UploadResult> uploadDocuments(List<MultipartFile> files, String username) {
         List<UploadResult> results = new ArrayList<>();
 
         files.forEach(file -> {
@@ -51,7 +50,7 @@ public class DocumentService {
                     throw new DocumentSaveFailException("ファイルの読み込みに失敗しました");
                 }
 
-                if (!ALLOWED_MIME_TYPES.contains(tika.detect(fileBytes, file.getOriginalFilename()))) throw new DocumentSaveFailException("許可されてないファイル形式です。"); // MIMEタイプを判別してアップロード許可されてるものかどうかチェック
+                if (!ALLOWED_MIME_TYPES.contains(tika.detect(fileBytes))) throw new DocumentSaveFailException("許可されてないファイル形式です。"); // MIMEタイプを判別してアップロード許可されてるものかどうかチェック
 
                 String sanitizedName = sanitizeFilename(file.getOriginalFilename()); // ファイル名を無害化
 
@@ -59,8 +58,8 @@ public class DocumentService {
                     document = documentRepository.save(Document.builder()
                             .filename(sanitizedName)
                             .fileSize(file.getSize())
-                            .status("PENDING")
-                            .uploadedBy(user.getUsername())
+                            .status(Document.Status.PENDING)
+                            .uploadedBy(username)
                             .createdAt(LocalDateTime.now())
                             .build());
                 } catch (Exception _) { // DBエラーを一括変換
