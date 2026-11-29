@@ -3,6 +3,7 @@ package you.ragbot.service;
 import lombok.RequiredArgsConstructor;
 import org.apache.tika.Tika;
 import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import you.ragbot.dto.UploadResult;
 import you.ragbot.entity.Document;
@@ -16,6 +17,7 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static you.ragbot.config.Constants.ALLOWED_MIME_TYPES;
 import static you.ragbot.config.Constants.DOCUMENTS_PATH;
@@ -106,6 +108,32 @@ public class DocumentService {
         return documentRepository.findAll();
     }
 
+    /**
+     * アップロードした文書を削除する
+     * @param id 文書のID
+     * @return 結果が入ったマップ
+     */
+    @IsAdmin
+    public Map<String, Object> deleteDocument(@RequestParam("id") Long id) {
+        if (!documentRepository.existsById(id)) return Map.of( // 対象のファイル情報が存在しない場合
+                "code", 400,
+                "message", "対象のファイルが存在しません"
+        );
+        try {
+            documentRepository.deleteById(id); // DBから情報を削除
+        } catch (Exception e) {
+            return Map.of("code", 400,
+                    "message", "SQLエラー。");
+        }
+        try {
+            Files.deleteIfExists(Path.of(DOCUMENTS_PATH, String.valueOf(id))); // ファイルの実態を削除
+        } catch (Exception e) {
+            return Map.of("code", 400,
+                    "message", "ファイルの実態の削除に失敗しました。");
+        }
+        return Map.of("code", 200,
+                "message", "削除に成功しました。");
+    }
     /**
      * ファイル名をサニタイズする
      * @param filename ファイル名

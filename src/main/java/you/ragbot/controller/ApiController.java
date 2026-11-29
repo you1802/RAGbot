@@ -2,10 +2,7 @@ package you.ragbot.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import you.ragbot.dto.UploadResult;
 import you.ragbot.entity.Document;
@@ -13,9 +10,9 @@ import you.ragbot.security.CustomUserDetails;
 import you.ragbot.service.DocumentService;
 
 import java.util.List;
+import java.util.Map;
 
-import static you.ragbot.config.Constants.DOCUMENT_DATA_PATH;
-import static you.ragbot.config.Constants.UPLOAD_DOCUMENT_PATH;
+import static you.ragbot.config.Constants.*;
 
 @RestController
 @RequiredArgsConstructor
@@ -36,5 +33,9 @@ public class ApiController {
         return documentService.getDocuments();
     }
 
-
+    // 文書を削除するAPI
+    @DeleteMapping(DELETE_DOCUMENT_PATH)
+    public Map<String, Object> deleteDocument(@RequestParam("id") Long id) {
+        return documentService.deleteDocument(id);
+    }
 }
