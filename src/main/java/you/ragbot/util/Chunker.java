@@ -33,7 +33,7 @@ public class Chunker {
                 int actualEnd = tentativeEnd;
 
                 if (tentativeEnd < textLength) {
-                    actualEnd = findNaturalBreak(pageText, start, tentativeEnd);
+                    actualEnd = findNaturalBreak(pageText, tentativeEnd);
                 }
 
                 String chunkContent = pageText.substring(start, actualEnd).strip(); // 開始位置から終了位置の文章を取り出して、余分な空白を削除。
@@ -54,11 +54,10 @@ public class Chunker {
     /**
      * 指定した位置から文書をBREAK_SEARCH_LIMITぶんまでさかのぼって、切りのいい部分を探してかえすヘルパー
      * @param text 元の文章
-     * @param start 開始位置
      * @param tentativeEnd 仮の終了位置
      * @return 結果の終了位置
      */
-    private int findNaturalBreak(String text,int start, int tentativeEnd) {
+    private int findNaturalBreak(String text, int tentativeEnd) {
         int searchLimit = tentativeEnd - BREAK_SEARCH_LIMIT; // 区切り文字を探す限界の場所を設定
 
         for (int i = tentativeEnd - 1; i >= searchLimit; i--) { // 文章の終わりから区切り文字を探す
