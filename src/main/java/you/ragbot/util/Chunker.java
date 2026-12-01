@@ -10,13 +10,18 @@ import static you.ragbot.config.Constants.*;
 @Component
 public class Chunker {
     /**
-     * 最大１０００文字までで分割したテキストデータ
+     * 最大MAX_CHUNK_SIZEまでで分割したテキストデータ
      * @param pageNumber テキストがあるページ
      * @param chunkIndex チャンクの番号(1から始まる)
      * @param content テキスト
      */
     public record ChunkedData(int pageNumber, int chunkIndex, String content) {}
 
+    /**
+     * ページごとにテキストの長さを調べて長文の場合は分割する。
+     * @param pages 抽出したページごとのテキストデータ
+     * @return 分割後のデータ
+     */
     public List<ChunkedData> chunkPages(List<TextExtractor.PageText> pages) {
         List<ChunkedData> chunks = new ArrayList<>();
 

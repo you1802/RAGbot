@@ -6,4 +6,8 @@ import you.ragbot.entity.Chunk;
 
 @Repository
 public interface ChunkRepository extends JpaRepository<Chunk, Long> {
+    /**
+     * ドキュメントidを指定してチャンクを削除
+     */
+    void deleteByDocumentId(long id);
 }

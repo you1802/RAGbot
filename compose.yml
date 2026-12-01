@@ -1,0 +1,23 @@
+services:
+  db:
+    # PostgreSQL 16 + pgvector 公式イメージ
+    image: pgvector/pgvector:pg16
+    container_name: ragdb
+    environment:
+      POSTGRES_DB: ragdb
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ragpass}
+    ports:
+      - "5432:5432"
+    volumes:
+      - ragdata:/var/lib/postgresql/data
+      # 初回起動時に schema.sql を実行
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d ragdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ragdata:

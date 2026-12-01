@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import you.ragbot.dto.UploadResult;
 import you.ragbot.entity.Document;
+import you.ragbot.entity.projection.DocumentStatusProjection;
 import you.ragbot.exception.DocumentSaveFailException;
 import you.ragbot.repository.DocumentRepository;
 import you.ragbot.security.annotation.IsAdmin;
@@ -28,6 +29,8 @@ public class DocumentService {
     private final DocumentRepository documentRepository;
     private final Tika tika;
 
+    private final DocumentIngestionService documentIngestionService;
+
     /**
      * ファイル形式のチェックなどを行い適正ならアップロード処理を行うメソッド。
      * @param files マルチパートファイルリスト
@@ -44,7 +47,7 @@ public class DocumentService {
                 if (file.isEmpty()) { // ファイルが空の時
                     throw new DocumentSaveFailException("ファイルが空です。");
                 }
-                byte[] fileBytes = null;
+                byte[] fileBytes;
 
                 try {
                     fileBytes = file.getBytes(); //ファイルのバイト配列を取得
@@ -52,7 +55,8 @@ public class DocumentService {
                     throw new DocumentSaveFailException("ファイルの読み込みに失敗しました");
                 }
 
-                if (!ALLOWED_MIME_TYPES.contains(tika.detect(fileBytes))) throw new DocumentSaveFailException("許可されてないファイル形式です。"); // MIMEタイプを判別してアップロード許可されてるものかどうかチェック
+                String mimeType = tika.detect(fileBytes);
+                if (!ALLOWED_MIME_TYPES.contains(mimeType)) throw new DocumentSaveFailException("許可されてないファイル形式です。"); // MIMEタイプを判別してアップロード許可されてるものかどうかチェック
 
                 String sanitizedName = sanitizeFilename(file.getOriginalFilename()); // ファイル名を無害化
 
@@ -70,6 +74,7 @@ public class DocumentService {
 
                 try {
                     Files.write(Path.of(DOCUMENTS_PATH, String.valueOf(document.getId())), fileBytes); // ファイルの書き込み
+                    documentIngestionService.processAsync(document.getId(), fileBytes, mimeType); // ファイルの処理は非同期で行う
                 } catch (IOException e) {
                     throw new DocumentSaveFailException("ファイル書き込みエラーです。");
                 }
@@ -109,6 +114,22 @@ public class DocumentService {
     }
 
     /**
+     * ドキュメントidのステータスを取得する
+     * @param id id
+     * @return 結果のマップ
+     */
+    @IsAdmin
+    public Map<String, Object> getDocumentStatus(long id) {
+        DocumentStatusProjection status = documentRepository.findById(id, DocumentStatusProjection.class).orElse(null);
+        if (status != null) { // 対象のドキュメントが存在する場合はcode200とステータスを返す
+            return Map.of("code", 200,
+                    "status", status);
+        } else {
+            return Map.of("code", 400); // 存在しない場合はcode400
+        }
+    }
+
+    /**
      * アップロードした文書を削除する
      * @param id 文書のID
      * @return 結果が入ったマップ
@@ -134,6 +155,7 @@ public class DocumentService {
         return Map.of("code", 200,
                 "message", "削除に成功しました。");
     }
+
     /**
      * ファイル名をサニタイズする
      * @param filename ファイル名

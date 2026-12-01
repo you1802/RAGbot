@@ -33,6 +33,12 @@ public class ApiController {
         return documentService.getDocuments();
     }
 
+    // 文書のステータスを取得するAPI
+    @GetMapping(DOCUMENT_STATUS_PATH)
+    public Map<String, Object> documentStatus(@RequestParam("id") Long id) {
+        return documentService.getDocumentStatus(id);
+    }
+
     // 文書を削除するAPI
     @DeleteMapping(DELETE_DOCUMENT_PATH)
     public Map<String, Object> deleteDocument(@RequestParam("id") Long id) {

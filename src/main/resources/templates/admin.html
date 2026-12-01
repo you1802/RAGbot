@@ -5,6 +5,12 @@
     <title>Title</title>
 </head>
 <body>
-admin
+<form th:action="@{/admin/api/document_upload}" method="post" enctype="multipart/form-data">
+    <div th:if="${error}" th:text="${error}" style="color: red;"></div>
+    <div th:if="${message}" th:text="${message}" style="color: green;"></div>
+
+    <input type="file" name="files" multiple />
+    <button type="submit">アップロード</button>
+</form>
 </body>
 </html>
