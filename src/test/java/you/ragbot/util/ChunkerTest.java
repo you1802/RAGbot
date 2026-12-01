@@ -151,7 +151,7 @@ class ChunkerTest {
     void numberedSentences_noneLost() {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 60; i++) {
-            sb.append(String.format("文%02d", i)).append("あ".repeat(44)).append("。");
+            sb.append(String.format("文%02d", i)).repeat("あ", 44).append("。");
         }
         List<ChunkedData> chunks = chunker.chunkPages(List.of(page(1, sb.toString())));
         for (int i = 0; i < 60; i++) {

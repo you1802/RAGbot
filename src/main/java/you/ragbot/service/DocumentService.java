@@ -123,7 +123,7 @@ public class DocumentService {
         DocumentStatusProjection status = documentRepository.findById(id, DocumentStatusProjection.class).orElse(null);
         if (status != null) { // 対象のドキュメントが存在する場合はcode200とステータスを返す
             return Map.of("code", 200,
-                    "status", status);
+                    "status", status.getStatus());
         } else {
             return Map.of("code", 400); // 存在しない場合はcode400
         }
