@@ -21,14 +21,13 @@ public class DIConfig {
 
     /** リトライなしにしたクライアント。自動的にGoogleGenAiTextEmbeddingModelに注入される */
     @Bean
-    public Client googleGeminiClient(@Value("{spring.ai.google.genai.api-key}") String apikey) {
+    public Client googleGeminiClient() {
         HttpRetryOptions noRetry = HttpRetryOptions.builder()
-                .attempts(1)
+                .attempts(1) //リトライ回数を０に設定
                 .build();
         HttpOptions httpOptions = HttpOptions.builder().retryOptions(noRetry).build();
 
         return Client.builder()
-                .apiKey(apikey)
                 .httpOptions(httpOptions)
                 .build();
     }
