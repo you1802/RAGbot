@@ -78,19 +78,11 @@ public class DocumentService {
                 } catch (IOException e) {
                     throw new DocumentSaveFailException("ファイル書き込みエラーです。");
                 }
-
-                results.add(UploadResult.builder() // 成功した情報を結果に追加
-                                .filename(sanitizedName)
-                                .success(true)
-                                .message("アップロードに成功しました。")
-                        .build());
+                results.add(new UploadResult(sanitizedName, true, "アップロードに成功しました。"));// 成功した情報を結果に追加
 
             } catch (DocumentSaveFailException e) {
-                results.add(UploadResult.builder() // 例外時は中断せずに情報を結果に追加
-                                .filename(file.getOriginalFilename())
-                                .success(false)
-                                .message(e.getMessage())
-                                .build());
+                results.add(new UploadResult(file.getOriginalFilename(), false, e.getMessage())); // 失敗した情報を結果に追加
+
                 if (document != null) { // DB書き込み済みの場合
                     try {
                         documentRepository.delete(document); // DBから情報を削除
