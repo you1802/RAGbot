@@ -4,6 +4,7 @@ import com.google.genai.Client;
 import com.google.genai.types.HttpOptions;
 import com.google.genai.types.HttpRetryOptions;
 import org.apache.tika.Tika;
+import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -12,7 +13,7 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration
 public class DIConfig {
-    //MIMEチェック用
+    /** MIME特定用 */
     @Bean
     public Tika tika() {
         return new Tika();
@@ -29,5 +30,11 @@ public class DIConfig {
         return Client.builder()
                 .httpOptions(httpOptions)
                 .build();
+    }
+
+    /** Gemini用チャットクライアント */
+    @Bean
+    public ChatClient chatClient(ChatClient.Builder chatClientBuilder) {
+        return chatClientBuilder.build();
     }
 }

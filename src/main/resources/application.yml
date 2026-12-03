@@ -19,6 +19,8 @@ spring:
       max-attempts: 0
     google:
       genai:
+        chat:
+          model: gemini-3.5-flash-lite
         api-key: ${GEMINI_API_KEY:}
         embedding:
           api-key: ${GEMINI_API_KEY:}

@@ -21,7 +21,7 @@ public class Conversation {
     private String title; // タイトル
     private LocalDateTime createdAt; // 作成日時
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne
     @JoinColumn(name = "user_id", nullable = false)
     private User user; // どのユーザーの会話か
 }

@@ -1,0 +1,100 @@
+package you.ragbot.service;
+
+import com.google.genai.errors.ApiException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.data.domain.*;
+import org.springframework.stereotype.Service;
+import you.ragbot.entity.Chunk;
+import you.ragbot.repository.ChunkRepository;
+
+import java.util.List;
+
+import static you.ragbot.config.Constants.*;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class RagService {
+    private final ChatClient chatClient;
+
+    private final ChunkRepository chunkRepository;
+    private final EmbeddingService embeddingService;
+
+    /** チャンク検索結果(チャンク、コサイン類似度) */
+    public record Retrieved(Chunk chunk, double similarity, String filename) {}
+    /** 質問応答の結果 */
+    public record Answer(String answer, List<Retrieved> retrieved) {}
+
+    /** 質問と質問履歴から答えを生成する */
+    public Answer answer(String query, List<String> historyTurns) {
+        float[] queryVector = embeddingService.embedQuery(query); // 質問のベクターを取得
+        List<Retrieved> retrievedList = searchChunks(queryVector); // DBから関係するチャンクを検索
+        if (retrievedList.isEmpty()) {
+            return new Answer(NO_MATCH_MESSAGE, retrievedList); // 検索結果が空の場合はジェミニを呼ばずに結果を返す
+        }
+        String userPrompt = generateUserPrompt(query, retrievedList, historyTurns); // 送るプロンプトを生成する
+
+        return new Answer(sendPrompt(userPrompt), retrievedList); // AIの返答と根拠のチャンクを返す
+    }
+
+    private List<Retrieved> searchChunks(float[] queryVector) {
+        double maxDistance = 1.0 - SIMILARITY_THRESHOLD; // コサイン類似度をコサイン距離に変換。
+        SearchResults<Chunk> results = chunkRepository.searchByEmbeddingNear( // DBから質問に関係あるチャンクを検索する
+                Vector.of(queryVector), // 質問のベクトル
+                Score.of(maxDistance, ScoringFunction.cosine()), // 距離の閾値、距離関数をコサイン距離に指定
+                Limit.of(TOP_K)); // 上位何件取得するか
+
+        return results.stream() // 結果をRetrievedにしてリストにして返す
+                .map(result -> new Retrieved(result.getContent(), 1 - result.getScore().getValue(), result.getContent().getDocument().getFilename()))
+                .toList();
+    }
+
+    /** 実際にAIに質問を送って結果を返す */
+    private String sendPrompt(String prompt) {
+        try {
+            return chatClient.prompt()
+                    .system(SYSTEM_PROMPT)
+                    .user(prompt)
+                    .call()
+                    .content();
+        } catch (RuntimeException e) {
+            if (isRateLimited(e)) { // エラーが429ならユーザーにその旨を伝える
+                log.warn("chat rate limit", e);
+                return RATE_LIMIT_MESSAGE;
+            }
+            throw e;
+        }
+    }
+
+    /** 429かどうかのチェック */
+    private boolean isRateLimited(Throwable e) {
+        if (e instanceof ApiException apiException) {
+            return apiException.code() == 429;
+        }
+        String msg = String.valueOf(e.getMessage());
+        return msg.contains("RESOURCE_EXHAUSTED");
+    }
+
+    /** プロンプトを生成するヘルパー */
+    private String generateUserPrompt(String query, List<Retrieved> retrievedList, List<String> historyTurns) {
+        StringBuilder context = new StringBuilder();
+        retrievedList.forEach(r ->
+                context.append("[文書: ").append(r.filename())
+                .append(" / ページ: ").append(r.chunk().getPageNumber()).append("]\n")
+                .append(r.chunk().getContent()).append("\n\n"));
+
+        StringBuilder history = new StringBuilder();
+        historyTurns.forEach(h -> history.append(h).append("\n"));
+
+        return """
+                # コンテキスト
+                %s
+                # これまでの会話
+                %s
+                # 質問
+                %s
+                """.formatted(context, history, query);
+    }
+}

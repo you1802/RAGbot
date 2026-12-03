@@ -23,7 +23,7 @@ public class Chunk {
     private String content; // チャンクに含まれるテキスト
     private int pageNumber; //　文書の何ページ目か
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne
     @JoinColumn(name = "document_id", nullable = false)
     private Document document; // どのドキュメントのチャンクか
 

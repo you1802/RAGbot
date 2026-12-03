@@ -23,6 +23,7 @@ import java.util.Map;
 import static you.ragbot.config.Constants.ALLOWED_MIME_TYPES;
 import static you.ragbot.config.Constants.DOCUMENTS_PATH;
 
+/** 文書のアップロードや削除、一覧表示などを担うサービス */
 @Service
 @RequiredArgsConstructor
 public class DocumentService {

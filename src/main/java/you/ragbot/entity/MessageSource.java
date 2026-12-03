@@ -18,11 +18,11 @@ public class MessageSource {
     private long id;
     private double similarity; // コサイン類似度(1-距離)で保存する
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne
     @JoinColumn(name = "message_id", nullable = false)
     private Message message;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne
     @JoinColumn(name = "chunk_id", nullable = false)
     private Chunk chunk;
 }

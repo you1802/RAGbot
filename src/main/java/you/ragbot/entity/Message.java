@@ -22,7 +22,7 @@ public class Message {
     private String content; // 内容
     private LocalDateTime createdAt; // 作成日時
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne
     @JoinColumn(name = "conversation_id", nullable = false)
     private Conversation conversation; // このメッセージが含まれる会話
 }
