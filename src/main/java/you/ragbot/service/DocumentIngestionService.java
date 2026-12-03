@@ -48,7 +48,7 @@ public class DocumentIngestionService {
         List<Chunk> chunks = new ArrayList<>();
         for (int i = 0; i < chunkedData.size(); i++) { // すべてのデータをビルドしてDBに保存
             chunks.add(Chunk.builder()
-                    .documentId(documentId)
+                    .document(documentRepository.getReferenceById(documentId))
                     .chunkIndex(chunkedData.get(i).chunkIndex())
                     .content(chunkedData.get(i).content())
                     .pageNumber(chunkedData.get(i).pageNumber())
