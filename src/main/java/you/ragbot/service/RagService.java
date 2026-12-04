@@ -64,7 +64,8 @@ public class RagService {
                 log.warn("chat rate limit", e);
                 return RATE_LIMIT_MESSAGE;
             }
-            throw e;
+            log.warn("send prompt error", e);
+            return "回答の生成に失敗しました。時間をおいて再度お試しください。";
         }
     }
 

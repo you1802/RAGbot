@@ -1,0 +1,93 @@
+package you.ragbot.service;
+
+import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Limit;
+import org.springframework.stereotype.Service;
+import you.ragbot.entity.Conversation;
+import you.ragbot.entity.Message;
+import you.ragbot.entity.MessageSource;
+import you.ragbot.repository.ConversationRepository;
+import you.ragbot.repository.MessageRepository;
+import you.ragbot.repository.MessageSourceRepository;
+import you.ragbot.repository.UserRepository;
+import you.ragbot.security.CustomUserDetails;
+import you.ragbot.security.annotation.IsUser;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+
+import static you.ragbot.config.Constants.HISTORY_TURNS;
+
+@Service
+@RequiredArgsConstructor
+public class ChatService {
+    private final ConversationRepository conversationRepository;
+    private final MessageRepository messageRepository;
+    private final MessageSourceRepository messageSourceRepository;
+    private final UserRepository userRepository;
+    private final RagService ragService;
+
+    @IsUser
+    public RagService.Answer ask(CustomUserDetails user, @Nullable Long conversationId, String query) {
+        long userId = user.user().getId();
+        Optional<Long> conversationIdOpt = Optional.ofNullable(conversationId); // 会話idをオプショナルでラップ
+
+        Conversation conversation = conversationIdOpt.map(id -> // 会話idがNULLでない場合はDBから会話を取得
+                        conversationRepository.findByIdAndUserId(id, userId)
+                                .orElseThrow(() -> new IllegalArgumentException("会話が見つかりません。")))
+                .orElseGet(() -> // NULLの場合は新規会話扱いとする
+                        conversationRepository.save(Conversation.builder() // リポジトリに新規会話を保存しつつ取得
+                                .user(userRepository.getReferenceById(userId))
+                                .createdAt(LocalDateTime.now())
+                                .build()));
+
+        List<String> history = recentHistory(conversation.getId()); // 必要な会話の履歴を取得
+
+        messageRepository.save(Message.builder() // 質問をリポジトリに保存
+                .conversation(conversation)
+                .content(query)
+                .role("user")
+                .createdAt(LocalDateTime.now())
+                .build());
+
+        RagService.Answer answer = ragService.answer(query, history); // 質問の答えを取得
+
+        Message assistantMessage = messageRepository.save(Message.builder() // 質問の答えを保存
+                .conversation(conversation)
+                .content(answer.answer())
+                .role("assistant")
+                .createdAt(LocalDateTime.now())
+                .build());
+
+        List<MessageSource> messageSources = new ArrayList<>();
+        for (RagService.Retrieved retrieved : answer.retrieved()) { // 質問の答えの根拠のチャンクリストを作成
+            messageSources.add(MessageSource.builder()
+                    .message(assistantMessage)
+                    .chunk(retrieved.chunk())
+                    .similarity(retrieved.similarity())
+                    .build());
+        }
+        messageSourceRepository.saveAll(messageSources); // 根拠を保存
+        return answer;
+    }
+
+    /** メッセージを必要な情報が入ったリストに変換するヘルパー */
+    private List<String> recentHistory(Long conversationId) {
+        int maxMessages = HISTORY_TURNS * 2; // 最大いくつのメッセージを次の質問時に入れるか
+
+        List<Message> recent = messageRepository.findByConversationIdOrderByCreatedAtDesc(conversationId, Limit.of(maxMessages)); // 最新のメッセージを0~最大数まで取得
+        Collections.reverse(recent); // 履歴を古い順に並び変え
+
+        List<String> turns = new ArrayList<>();
+        recent.forEach(message -> turns.add( // メッセージがユーザーのものか、アシスタントのものかの表記と文章ををListに
+                (message.getRole().equals("user") ? "ユーザー" : "アシスタント")
+                        + ": "
+                        + message.getContent()));
+
+        return turns;
+    }
+}
