@@ -5,6 +5,9 @@ import com.google.genai.types.HttpOptions;
 import com.google.genai.types.HttpRetryOptions;
 import org.apache.tika.Tika;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.google.genai.embedding.GoogleGenAiEmbeddingConnectionDetails;
+import org.springframework.ai.model.google.genai.autoconfigure.chat.GoogleGenAiConnectionProperties;
+import org.springframework.ai.model.google.genai.autoconfigure.embedding.GoogleGenAiEmbeddingConnectionProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -19,16 +22,17 @@ public class DIConfig {
         return new Tika();
     }
 
-    /** リトライなしにしたクライアント。自動的にGoogleGenAiTextEmbeddingModelに注入される */
+    /** リトライなしにしたクライアント。 */
     @Bean
-    public Client googleGeminiClient() {
+    public Client googleGeminiClient(GoogleGenAiConnectionProperties properties) {
         HttpRetryOptions noRetry = HttpRetryOptions.builder()
                 .attempts(1) //リトライ回数を０に設定
                 .build();
-        HttpOptions httpOptions = HttpOptions.builder().retryOptions(noRetry).build();
+        HttpOptions noRetryHttpOptions = HttpOptions.builder().retryOptions(noRetry).build();
 
         return Client.builder()
-                .httpOptions(httpOptions)
+                .apiKey(properties.getApiKey())
+                .httpOptions(noRetryHttpOptions)
                 .build();
     }
 
@@ -36,5 +40,14 @@ public class DIConfig {
     @Bean
     public ChatClient chatClient(ChatClient.Builder chatClientBuilder) {
         return chatClientBuilder.build();
+    }
+
+    /** テキスト埋め込み用接続設定 */
+    @Bean
+    public GoogleGenAiEmbeddingConnectionDetails googleGenAiEmbeddingConnectionDetails(Client client, GoogleGenAiEmbeddingConnectionProperties properties) {
+        return GoogleGenAiEmbeddingConnectionDetails.builder()
+                .apiKey(properties.getApiKey())
+                .genAiClient(client)
+                .build();
     }
 }
