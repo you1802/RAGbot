@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS conversations (
     id         BIGSERIAL PRIMARY KEY,
     user_id    BIGINT      NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     title      VARCHAR(255),
-    created_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at
 );
 
 CREATE TABLE IF NOT EXISTS messages (

@@ -20,6 +20,7 @@ public class Conversation {
     private long id; // 会話id
     private String title; // タイトル
     private LocalDateTime createdAt; // 作成日時
+    private LocalDateTime updatedAt; // 更新日時
 
     @ManyToOne
     @JoinColumn(name = "user_id", nullable = false)
