@@ -24,13 +24,7 @@ public class ChatApiController {
 
     // ------- user専用 --------
 
-    /**
-     * 質問と会話IDを受け取り、結果を返す。
-     * @param user ユーザーディティール
-     * @param conversationId 会話ID
-     * @param query 質問
-     * @return 結果
-     */
+    /** 質問と会話IDを受け取り、結果を返す。 */
     @PostMapping(CHAT_PATH)
     public ChatResponse chat(@AuthenticationPrincipal CustomUserDetails user,
                              @RequestParam(value = "conversationId", required = false) Long conversationId,
@@ -51,33 +45,19 @@ public class ChatApiController {
                 );
     }
 
-    /**
-     * ユーザーごとの会話リストを返す
-     * @param user ユーザーディティール
-     * @return 会話リスト
-     */
+    /** ユーザーごとの会話リストを返す */
     @GetMapping(CONVERSATIONS_PATH)
     public List<ConversationSummary> getConversations(@AuthenticationPrincipal CustomUserDetails user) {
         return chatService.getConversationSummary(user);
     }
 
-    /**
-     * 会話IDを受け取って会話履歴を返す
-     * @param user ユーザーディティール
-     * @param conversationId 会話ID
-     * @return 会話履歴
-     */
+    /** 会話IDを受け取って会話履歴を返す */
     @GetMapping(CONVERSATION_MESSAGE_PATH)
     public List<ChatHistory> getChatHistory(@AuthenticationPrincipal CustomUserDetails user, @RequestParam("conversationId") long conversationId) {
         return chatService.getChatHistory(user, conversationId);
     }
 
-    /**
-     * 会話IDを受け取ってその会話内容を削除する
-     * @param user ユーザーディティール
-     * @param conversationId 会話ID
-     * @return 結果のJSON
-     */
+    /** 会話IDを受け取ってその会話内容を削除する */
     @DeleteMapping(DELETE_CONVERSATION_PATH)
     public Map<String, Object> deleteConversation(@AuthenticationPrincipal CustomUserDetails user, @RequestParam("conversationId") long conversationId) {
         return chatService.deleteConversation(user, conversationId);

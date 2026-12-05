@@ -22,7 +22,7 @@ public class Constants {
 
     // --- admin専用 ---
     public static final String UPLOAD_DOCUMENT_PATH = "/admin/api/document_upload";
-    public static final String DOCUMENT_DATA_PATH = "/admin/api/document";
+    public static final String DOCUMENT_DATA_PATH = "/admin/api/documents";
     public static final String DOCUMENT_STATUS_PATH = "/admin/api/document_status";
     public static final String DELETE_DOCUMENT_PATH = "/admin/api/document_delete";
 

@@ -1,10 +1,12 @@
 package you.ragbot.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.tika.Tika;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
+import you.ragbot.dto.DocumentSummary;
 import you.ragbot.dto.UploadResult;
 import you.ragbot.entity.Document;
 import you.ragbot.entity.projection.DocumentStatusProjection;
@@ -26,6 +28,7 @@ import static you.ragbot.config.Constants.DOCUMENTS_PATH;
 /** 文書のアップロードや削除、一覧表示などを担うサービス */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class DocumentService {
     private final DocumentRepository documentRepository;
     private final Tika tika;
@@ -102,8 +105,17 @@ public class DocumentService {
      * @return ドキュメントの情報リスト
      */
     @IsAdmin
-    public List<Document> getDocuments() {
-        return documentRepository.findAll();
+    public List<DocumentSummary> getDocuments() {
+        List<Document> documents = documentRepository.findAll();
+        List<DocumentSummary> results = new ArrayList<>();
+        documents.forEach(document -> {
+            results.add(new DocumentSummary(
+                    document.getId(),
+                    document.getFilename(),
+                    document.getStatus().toString(),
+                    document.getCreatedAt()));
+        });
+        return results;
     }
 
     /**
@@ -136,16 +148,18 @@ public class DocumentService {
         try {
             documentRepository.deleteById(id); // DBから情報を削除
         } catch (Exception e) {
-            return Map.of("code", 400,
-                    "message", "SQLエラー。");
+            log.error("sql error : {}", e.getMessage());
+            return Map.of(
+                    "code", 400,
+                    "message", "SQLエラーです。");
         }
         try {
             Files.deleteIfExists(Path.of(DOCUMENTS_PATH, String.valueOf(id))); // ファイルの実態を削除
         } catch (Exception e) {
-            return Map.of("code", 400,
-                    "message", "ファイルの実態の削除に失敗しました。");
+            log.error("file delete failed : {}", e.getMessage());
         }
-        return Map.of("code", 200,
+        return Map.of(
+                "code", 200,
                 "message", "削除に成功しました。");
     }
 
