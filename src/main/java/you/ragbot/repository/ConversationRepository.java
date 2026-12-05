@@ -18,6 +18,8 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
 
     List<Conversation> findAllByUserIdOrderByUpdatedAtDesc(Long userId);
 
+    boolean existsByIdAndUserId(Long conversationId, Long userId);
+
     @Transactional
     @Modifying
     @Query("UPDATE Conversation c SET c.updatedAt = :now WHERE c.id = :id")

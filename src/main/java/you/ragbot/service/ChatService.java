@@ -4,7 +4,10 @@ import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
+import you.ragbot.dto.ChatHistory;
 import you.ragbot.dto.ConversationSummary;
+import you.ragbot.dto.Evidence;
+import you.ragbot.entity.Chunk;
 import you.ragbot.entity.Conversation;
 import you.ragbot.entity.Message;
 import you.ragbot.entity.MessageSource;
@@ -98,7 +101,7 @@ public class ChatService {
         return turns;
     }
 
-    /** ユーザーの会話リストを取得する */
+    /** ユーザーの会話一覧を取得する */
     @IsUser
     public List<ConversationSummary> getConversationSummary(CustomUserDetails user) {
         List<Conversation> conversations = conversationRepository.findAllByUserIdOrderByUpdatedAtDesc(user.user().getId());
@@ -110,5 +113,34 @@ public class ChatService {
                 conversation.getUpdatedAt()
         )));
         return conversationSummaries;
+    }
+
+    /** 自身の会話なら会話IDから会話履歴を返す */
+    @IsUser
+    public List<ChatHistory> getChatHistory(CustomUserDetails user, Long conversationId) {
+        if (!conversationRepository.existsByIdAndUserId(conversationId, user.user().getId())) { // 会話が存在してユーザー自身のものかチェック
+            throw new IllegalArgumentException("会話が存在しません。");
+        }
+
+        List<Message> messages = messageRepository.findAllByConversationIdOrderByCreatedAtAsc(conversationId); // 古い順にメッセージ履歴を取得
+        List<ChatHistory> chatHistories = new ArrayList<>();
+        messages.forEach(message -> {
+            List<Evidence> evidences = new ArrayList<>();
+            message.getSources().forEach(source -> {
+                Chunk chunk = source.getChunk();
+                evidences.add(new Evidence(
+                        chunk.getDocument().getFilename(),
+                        chunk.getPageNumber(),
+                        chunk.getContent(),
+                        source.getSimilarity()
+                ));
+            });
+            chatHistories.add(new ChatHistory(
+                    message.getRole(),
+                    message.getContent(),
+                    evidences
+                    ));
+        });
+        return chatHistories;
     }
 }
