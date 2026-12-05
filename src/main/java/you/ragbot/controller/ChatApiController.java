@@ -2,10 +2,7 @@ package you.ragbot.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import you.ragbot.dto.ChatHistory;
 import you.ragbot.dto.ConversationSummary;
 import you.ragbot.dto.Evidence;
@@ -15,6 +12,7 @@ import you.ragbot.service.ChatService;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static you.ragbot.config.Constants.*;
 
@@ -72,5 +70,16 @@ public class ChatApiController {
     @GetMapping(CONVERSATION_MESSAGE_PATH)
     public List<ChatHistory> getChatHistory(@AuthenticationPrincipal CustomUserDetails user, @RequestParam("conversationId") long conversationId) {
         return chatService.getChatHistory(user, conversationId);
+    }
+
+    /**
+     * 会話IDを受け取ってその会話内容を削除する
+     * @param user ユーザーディティール
+     * @param conversationId 会話ID
+     * @return 結果のJSON
+     */
+    @DeleteMapping(DELETE_CONVERSATION_PATH)
+    public Map<String, Object> deleteConversation(@AuthenticationPrincipal CustomUserDetails user, @RequestParam("conversationId") long conversationId) {
+        return chatService.deleteConversation(user, conversationId);
     }
 }

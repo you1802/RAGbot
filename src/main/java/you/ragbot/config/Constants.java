@@ -18,7 +18,7 @@ public class Constants {
     public static final String CHAT_PATH = "/user/api/chat";
     public static final String CONVERSATIONS_PATH = "/user/api/conversations";
     public static final String CONVERSATION_MESSAGE_PATH = "/user/api/conversation_message";
-    public static final String DELETE_CONVERSION_PATH = "/user/api/delete_conversation";
+    public static final String DELETE_CONVERSATION_PATH = "/user/api/delete_conversation";
 
     // --- admin専用 ---
     public static final String UPLOAD_DOCUMENT_PATH = "/admin/api/document_upload";

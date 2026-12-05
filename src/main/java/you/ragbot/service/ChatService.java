@@ -1,6 +1,7 @@
 package you.ragbot.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
@@ -19,15 +20,13 @@ import you.ragbot.security.CustomUserDetails;
 import you.ragbot.security.annotation.IsUser;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 import static you.ragbot.config.Constants.HISTORY_TURNS;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ChatService {
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
@@ -142,5 +141,20 @@ public class ChatService {
                     ));
         });
         return chatHistories;
+    }
+
+    @IsUser
+    public Map<String, Object> deleteConversation(CustomUserDetails user, long conversationId) {
+        if (!conversationRepository.existsByIdAndUserId(conversationId, user.user().getId())) { // 会話が存在してユーザー自身のものかチェック
+            throw new IllegalArgumentException("会話が存在しません。");
+        }
+        try {
+            conversationRepository.deleteById(conversationId);
+        } catch (Exception e) {
+            log.warn("database error: {}", e.getMessage());
+            throw new IllegalStateException("削除に失敗しました。データベース関連エラーです。");
+        }
+        return Map.of("code", 200,
+                "message", "削除に成功しました。");
     }
 }
