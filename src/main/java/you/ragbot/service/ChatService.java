@@ -31,8 +31,10 @@ public class ChatService {
     private final UserRepository userRepository;
     private final RagService ragService;
 
+    public record ChatResult(Long conversationId, RagService.Answer answer) {}
+
     @IsUser
-    public RagService.Answer ask(CustomUserDetails user, @Nullable Long conversationId, String query) {
+    public ChatResult ask(CustomUserDetails user, @Nullable Long conversationId, String query) {
         long userId = user.user().getId();
         Optional<Long> conversationIdOpt = Optional.ofNullable(conversationId); // 会話idをオプショナルでラップ
 
@@ -41,6 +43,7 @@ public class ChatService {
                                 .orElseThrow(() -> new IllegalArgumentException("会話が見つかりません。")))
                 .orElseGet(() -> // NULLの場合は新規会話扱いとする
                         conversationRepository.save(Conversation.builder() // リポジトリに新規会話を保存しつつ取得
+                                .title(query.length() > 50 ? query.substring(0, 50) + "…" : query)
                                 .user(userRepository.getReferenceById(userId))
                                 .createdAt(LocalDateTime.now())
                                 .build()));
@@ -72,7 +75,7 @@ public class ChatService {
                     .build());
         }
         messageSourceRepository.saveAll(messageSources); // 根拠を保存
-        return answer;
+        return new ChatResult(conversation.getId(), answer);
     }
 
     /** メッセージを必要な情報が入ったリストに変換するヘルパー */
