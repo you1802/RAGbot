@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
+import you.ragbot.dto.ConversationSummary;
 import you.ragbot.entity.Conversation;
 import you.ragbot.entity.Message;
 import you.ragbot.entity.MessageSource;
@@ -49,7 +50,8 @@ public class ChatService {
                                 .createdAt(LocalDateTime.now())
                                 .build()));
 
-        List<String> history = recentHistory(conversation.getId()); // 必要な会話の履歴を取得
+        long cid = conversation.getId(); // 会話IDを取得
+        List<String> history = recentHistory(cid); // 必要な会話の履歴を取得
 
         messageRepository.save(Message.builder() // 質問をリポジトリに保存
                 .conversation(conversation)
@@ -76,7 +78,8 @@ public class ChatService {
                     .build());
         }
         messageSourceRepository.saveAll(messageSources); // 根拠を保存
-        return new ChatResult(conversation.getId(), answer);
+        conversationRepository.updateUpdatedAt(cid, LocalDateTime.now()); // 会話の更新日時を更新
+        return new ChatResult(cid, answer);
     }
 
     /** メッセージを必要な情報が入ったリストに変換するヘルパー */
@@ -93,5 +96,19 @@ public class ChatService {
                         + message.getContent()));
 
         return turns;
+    }
+
+    /** ユーザーの会話リストを取得する */
+    @IsUser
+    public List<ConversationSummary> getConversationSummary(CustomUserDetails user) {
+        List<Conversation> conversations = conversationRepository.findAllByUserIdOrderByUpdatedAtDesc(user.user().getId());
+        List<ConversationSummary> conversationSummaries = new ArrayList<>();
+        conversations.forEach(conversation ->
+                conversationSummaries.add(new ConversationSummary(
+                conversation.getId(),
+                conversation.getTitle(),
+                conversation.getUpdatedAt()
+        )));
+        return conversationSummaries;
     }
 }
