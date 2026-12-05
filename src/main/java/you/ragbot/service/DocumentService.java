@@ -108,13 +108,12 @@ public class DocumentService {
     public List<DocumentSummary> getDocuments() {
         List<Document> documents = documentRepository.findAll();
         List<DocumentSummary> results = new ArrayList<>();
-        documents.forEach(document -> {
-            results.add(new DocumentSummary(
-                    document.getId(),
-                    document.getFilename(),
-                    document.getStatus().toString(),
-                    document.getCreatedAt()));
-        });
+        documents.forEach(document ->
+                results.add(new DocumentSummary(
+                document.getId(),
+                document.getFilename(),
+                document.getStatus().toString(),
+                document.getCreatedAt())));
         return results;
     }
 
