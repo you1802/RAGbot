@@ -31,6 +31,7 @@ public class ChatService {
     private final UserRepository userRepository;
     private final RagService ragService;
 
+    /** 答えと根拠にに会話IDを追加したレコード */
     public record ChatResult(Long conversationId, RagService.Answer answer) {}
 
     @IsUser

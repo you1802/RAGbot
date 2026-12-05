@@ -14,9 +14,10 @@ import java.util.Map;
 
 import static you.ragbot.config.Constants.*;
 
+/** 文書関係のAPIコントローラー */
 @RestController
 @RequiredArgsConstructor
-public class ApiController {
+public class DocumentApiController {
     private final DocumentService documentService;
 
     // -------- ADMIN専用API ---------

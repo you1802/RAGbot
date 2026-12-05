@@ -36,7 +36,11 @@ public class RagService {
         }
         String userPrompt = generateUserPrompt(query, retrievedList, historyTurns); // 送るプロンプトを生成する
 
-        return new Answer(sendPrompt(userPrompt), retrievedList); // AIの返答と根拠のチャンクを返す
+        String text = sendPrompt(userPrompt);
+        if (RATE_LIMIT_MESSAGE.equals(text) || GENERIC_ERROR_MESSAGE.equals(text)) { // 返答がエラーメッセージの場合
+            return new Answer(text, List.of()); // エラーメッセージと空のリストを返す
+        }
+        return new Answer(text, retrievedList); // AIの返答と根拠のチャンクを返す
     }
 
     private List<Retrieved> searchChunks(float[] queryVector) {
