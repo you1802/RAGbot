@@ -65,7 +65,7 @@ public class RagService {
                 return RATE_LIMIT_MESSAGE;
             }
             log.warn("send prompt error", e);
-            return "回答の生成に失敗しました。時間をおいて再度お試しください。";
+            return GENERIC_ERROR_MESSAGE;
         }
     }
 
