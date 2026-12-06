@@ -8,6 +8,7 @@ import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import you.ragbot.entity.Chunk;
 import you.ragbot.repository.ChunkRepository;
+import you.ragbot.repository.ConversationRepository;
 
 import java.util.List;
 
@@ -27,9 +28,11 @@ public class RagService {
     /** 質問応答の結果 */
     public record Answer(String answer, List<Retrieved> retrieved) {}
 
-    /** 質問と質問履歴から答えを生成する */
-    public Answer answer(String query, List<String> historyTurns) {
-        float[] queryVector = embeddingService.embedQuery(query); // 質問のベクターを取得
+    /** 質問と質問履歴と前回の質問から答えを生成する */
+    public Answer answer(String query, List<String> historyTurns, String lastQuery) {
+        String embQuery = lastQuery == null ? query : lastQuery + " " + query; //　前回の質問がある場合は前回の質問を結合してベクター取得用にする
+
+        float[] queryVector = embeddingService.embedQuery(embQuery); // 質問のベクターを取得
         List<Retrieved> retrievedList = searchChunks(queryVector); // DBから関係するチャンクを検索
         if (retrievedList.isEmpty()) {
             return new Answer(NO_MATCH_MESSAGE, retrievedList); // 検索結果が空の場合はジェミニを呼ばずに結果を返す

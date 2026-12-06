@@ -37,6 +37,9 @@ public class ChatService {
     /** 答えと根拠にに会話IDを追加したレコード */
     public record ChatResult(Long conversationId, RagService.Answer answer) {}
 
+    /** 会話履歴に最後の質問を追加したレコード */
+    public record RecentHistory(List<String > history, String lastQuery) {}
+
     @IsUser
     public ChatResult ask(CustomUserDetails user, @Nullable Long conversationId, String query) {
         long userId = user.user().getId();
@@ -53,7 +56,7 @@ public class ChatService {
                                 .build()));
 
         long cid = conversation.getId(); // 会話IDを取得
-        List<String> history = recentHistory(cid); // 必要な会話の履歴を取得
+        RecentHistory history = recentHistory(cid); // 必要な会話の履歴を取得
 
         messageRepository.save(Message.builder() // 質問をリポジトリに保存
                 .conversation(conversation)
@@ -62,7 +65,7 @@ public class ChatService {
                 .createdAt(LocalDateTime.now())
                 .build());
 
-        RagService.Answer answer = ragService.answer(query, history); // 質問の答えを取得
+        RagService.Answer answer = ragService.answer(query, history.history(), history.lastQuery); // 質問の答えを取得
 
         Message assistantMessage = messageRepository.save(Message.builder() // 質問の答えを保存
                 .conversation(conversation)
@@ -85,19 +88,24 @@ public class ChatService {
     }
 
     /** メッセージを必要な情報が入ったリストに変換するヘルパー */
-    private List<String> recentHistory(Long conversationId) {
+    private RecentHistory recentHistory(Long conversationId) {
         int maxMessages = HISTORY_TURNS * 2; // 最大いくつのメッセージを次の質問時に入れるか
 
         List<Message> recent = messageRepository.findByConversationIdOrderByCreatedAtDesc(conversationId, Limit.of(maxMessages)); // 最新のメッセージを0~最大数まで取得
         Collections.reverse(recent); // 履歴を古い順に並び変え
 
         List<String> turns = new ArrayList<>();
+
         recent.forEach(message -> turns.add( // メッセージがユーザーのものか、アシスタントのものかの表記と文章ををListに
                 (message.getRole().equals("user") ? "ユーザー" : "アシスタント")
                         + ": "
                         + message.getContent()));
 
-        return turns;
+        String lastQuery = recent.reversed().stream() // 前回の質問を取得
+                .filter(message -> message.getRole().equals("user")).findFirst()
+                .map(Message::getContent).orElse(null);
+
+        return new RecentHistory(turns, lastQuery);
     }
 
     /** ユーザーの会話一覧を取得する */
@@ -143,6 +151,7 @@ public class ChatService {
         return chatHistories;
     }
 
+    /** 会話IDを受け取って、自身の会話ならその会話を削除する */
     @IsUser
     public Map<String, Object> deleteConversation(CustomUserDetails user, long conversationId) {
         if (!conversationRepository.existsByIdAndUserId(conversationId, user.user().getId())) { // 会話が存在してユーザー自身のものかチェック
