@@ -1,10 +1,160 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <title>Title</title>
+    <title>RAGボットチャット画面</title>
+    <!-- csrfトークンとヘッダー -->
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
 </head>
 <body>
-user
+<div id="chat-layout" style="display:flex; gap:16px;">
+
+    <aside style="width:260px; flex-shrink:0;">
+        <button id="new-conversation" type="button">新しい会話</button>
+        <ul id="conversation-list" style="list-style:none; padding:0;"></ul>
+    </aside>
+    <main style="flex:1;">
+        <div id="messages"></div>
+        <form id="chat-form">
+            <textarea id="query" placeholder="質問を入力してください" rows="3" style="width:100%;"></textarea>
+            <button id="send" type="submit">送信</button>
+        </form>
+    </main>
+</div>
+
+
+<script>
+    "use strict";
+
+    const CHAT_PATH = "/user/api/chat";
+    const CONVERSATIONS_PATH = "/user/api/conversations";
+    const CONVERSATION_MESSAGE_PATH = "/user/api/conversation_message";
+    const DELETE_CONVERSATION_PATH = "/user/api/delete_conversation";
+
+    let currentConversationId = null;
+
+    const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+    const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
+
+    function csrfHeaders() {
+        return csrfToken && csrfHeader ? {[csrfHeader]: csrfToken} : {};
+    }
+
+    function el(tag, text) {
+        const node = document.createElement(tag);
+        if (text != null) node.textContent = text;
+        return node;
+    }
+
+    function renderEvidence(evidence) {
+        const details = el("details");
+        const label = evidence.pageNumber != null
+            ? `${evidence.filename}（p.${evidence.pageNumber}）`
+            : evidence.filename;
+        details.appendChild(el("summary", label));
+        details.appendChild(el("p", evidence.content));
+        if (typeof evidence.similarity === "number") {
+            details.appendChild(el("small", `類似度: ${evidence.similarity.toFixed(2)}`)); // 類似度
+        }
+        return details;
+    }
+
+    function renderMessage(role, content, evidences) {
+        const wrap = el("div");
+        wrap.appendChild(el("strong", role === "user" ? "質問" : "回答"));
+        wrap.appendChild(el("p", content));
+        (evidences ?? []).forEach((e) => wrap.appendChild(renderEvidence(e)));
+        document.getElementById("messages").appendChild(wrap);
+    }
+
+    async function loadConversations() {
+        const res = await fetch(CONVERSATIONS_PATH, {headers: csrfHeaders()});
+        if (!res.ok) return;
+        const conversations = await res.json();
+        const list = document.getElementById("conversation-list");
+        list.replaceChildren();
+        conversations.forEach((c) => {
+            const id = c.conversationId ?? c.id;
+            const li = el("li");
+            const title = c.title && c.title.trim() !== "" ? c.title : "（無題）";
+            const open = el("button", title);
+            open.type = "button";
+            open.addEventListener("click", () => loadHistory(id));
+            const del = el("button", "削除");
+            del.type = "button";
+            del.addEventListener("click", () => deleteConversation(id));
+            li.append(open, del);
+            list.appendChild(li);
+        });
+    }
+
+    async function loadHistory(conversationId) {
+        const url = `${CONVERSATION_MESSAGE_PATH}?conversationId=${encodeURIComponent(conversationId)}`;
+        const res = await fetch(url, {headers: csrfHeaders()});
+        if (!res.ok) return;
+        const histories = await res.json();
+        currentConversationId = conversationId;
+        document.getElementById("messages").replaceChildren();
+        histories.forEach((h) => renderMessage(h.role, h.content, h.evidences));
+    }
+
+    async function deleteConversation(conversationId) {
+        const url = `${DELETE_CONVERSATION_PATH}?conversationId=${encodeURIComponent(conversationId)}`;
+        const res = await fetch(url, {method: "DELETE", headers: csrfHeaders()});
+        if (!res.ok) return;
+        if (currentConversationId === conversationId) {
+            currentConversationId = null;
+            document.getElementById("messages").replaceChildren();
+        }
+        await loadConversations();
+    }
+
+    document.getElementById("new-conversation").addEventListener("click", () => {
+        currentConversationId = null;
+        document.getElementById("messages").replaceChildren();
+    });
+
+    document.getElementById("chat-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const queryInput = document.getElementById("query");
+        const query = queryInput.value.trim();
+        if (query === "") return;
+
+        renderMessage("user", query, []);
+        queryInput.value = "";
+
+        const body = new URLSearchParams({query});
+        if (currentConversationId != null) {
+            body.set("conversationId", String(currentConversationId));
+        }
+
+        const sendButton = document.getElementById("send");
+        sendButton.disabled = true;
+        try {
+            const res = await fetch(CHAT_PATH, {
+                method: "POST",
+                headers: {...csrfHeaders(), "Content-Type": "application/x-www-form-urlencoded"},
+                body,
+            });
+            if (!res.ok) {
+                renderMessage("assistant", "回答の取得に失敗しました。時間をおいて再度お試しください。", []);
+                return;
+            }
+            const data = await res.json();
+            // 新規会話の ID を保持して次回に使う（省略すると毎回新規会話になる）
+            currentConversationId = data.conversationId;
+            renderMessage("assistant", data.answer, data.evidences);
+            await loadConversations();
+        } catch {
+            // ネットワーク失敗・セッション切れ（ログイン画面 HTML が返る）等
+            renderMessage("assistant", "回答の取得に失敗しました。時間をおいて再度お試しください。", []);
+        } finally {
+            sendButton.disabled = false;
+        }
+    });
+
+    loadConversations();
+</script>
 </body>
 </html>

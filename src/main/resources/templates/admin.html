@@ -1,16 +1,115 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <title>Title</title>
+    <title>Ragボット管理者画面</title>
+    <!-- csrfトークンとヘッダー -->
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
 </head>
 <body>
-<form th:action="@{/admin/api/document_upload}" method="post" enctype="multipart/form-data">
-    <div th:if="${error}" th:text="${error}" style="color: red;"></div>
-    <div th:if="${message}" th:text="${message}" style="color: green;"></div>
+    <div id="documents-layout">
+        <form id="upload-form">
+            <input id="upload-files" type="file" name="files" multiple>
+            <button type="submit">アップロード</button>
+        </form>
+        <ul id="upload-results"></ul>
+        <table>
+            <thead>
+            <tr><th>ファイル名</th><th>ステータス</th><th>作成日時</th><th></th></tr>
+            </thead>
+            <tbody id="document-list"></tbody>
+        </table>
+    </div>
 
-    <input type="file" name="files" multiple />
-    <button type="submit">アップロード</button>
-</form>
+    <script>
+        "use strict";
+
+        const DOCUMENTS_PATH = "/admin/api/documents";
+        const DOCUMENT_STATUS_PATH = "/admin/api/document_status";
+        const DELETE_DOCUMENT_PATH = "/admin/api/document_delete";
+        const UPLOAD_DOCUMENT_PATH = "/admin/api/document_upload";
+
+        const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+        const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
+
+        function csrfHeaders() {
+            return csrfToken && csrfHeader ? { [csrfHeader]: csrfToken } : {};
+        }
+
+        function el(tag, text) {
+            const node = document.createElement(tag);
+            if (text != null) node.textContent = text;
+            return node;
+        }
+
+        let pollingTimer = null;
+
+        async function loadDocuments() {
+            const res = await fetch(DOCUMENTS_PATH, { headers: csrfHeaders() });
+            if (!res.ok) return;
+            const documents = await res.json(); // DocumentSummary { id, filename, status, createdAt }
+            const tbody = document.getElementById("document-list");
+            tbody.replaceChildren();
+            let needsPolling = false;
+            documents.forEach((doc) => {
+                const tr = el("tr");
+                tr.appendChild(el("td", doc.filename));
+                tr.appendChild(el("td", doc.status));
+                tr.appendChild(el("td", doc.createdAt));
+                const del = el("button", "削除");
+                del.type = "button";
+                del.addEventListener("click", () => deleteDocument(doc.id));
+                const action = el("td");
+                action.appendChild(del);
+                tr.appendChild(action);
+                tbody.appendChild(tr);
+                if (doc.status === "PENDING" || doc.status === "PROCESSING") needsPolling = true;
+            });
+            // 取り込み中の文書がある間だけ一覧を再取得する
+            clearTimeout(pollingTimer);
+            if (needsPolling) pollingTimer = setTimeout(loadDocuments, 3000);
+        }
+
+        async function deleteDocument(id) {
+            const url = `${DELETE_DOCUMENT_PATH}?id=${encodeURIComponent(id)}`;
+            const res = await fetch(url, { method: "DELETE", headers: csrfHeaders() });
+            if (!res.ok) return;
+            await loadDocuments();
+        }
+
+        document.getElementById("upload-form").addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const input = document.getElementById("upload-files");
+            if (input.files.length === 0) return;
+            const body = new FormData();
+            [...input.files].forEach((file) => body.append("files", file));
+            const list = document.getElementById("upload-results");
+            list.replaceChildren();
+            let results;
+            try {
+                const res = await fetch(UPLOAD_DOCUMENT_PATH, {
+                    method: "POST",
+                    headers: csrfHeaders(),
+                    body,
+                });
+                if (!res.ok) {
+                    list.appendChild(el("li", "アップロードに失敗しました。"));
+                    return;
+                }
+                results = await res.json(); // UploadResult { filename, success, message }
+            } catch {
+                list.appendChild(el("li", "アップロードに失敗しました。"));
+                return;
+            }
+            results.forEach((r) => {
+                list.appendChild(el("li", `${r.filename}: ${r.message}`));
+            });
+            input.value = "";
+            await loadDocuments();
+        });
+
+        loadDocuments();
+    </script>
 </body>
 </html>
