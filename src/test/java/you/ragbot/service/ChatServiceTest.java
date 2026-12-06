@@ -26,15 +26,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * ChatService.ask() の単体テスト
- */
+/** ChatService.ask() の単体テスト。全てモックのため、Flash / 埋め込みの RPD は消費しません。DB も不要です。 */
 class ChatServiceTest {
 
     private ConversationRepository conversationRepository;
@@ -69,7 +68,6 @@ class ChatServiceTest {
 
         chunk = mock(Chunk.class);
 
-        // 保存系は「渡されたものをそのまま返す」形にしておきます
         when(conversationRepository.save(any(Conversation.class))).thenReturn(conversation);
         when(userRepository.getReferenceById(1L)).thenReturn(userEntity);
         when(messageRepository.save(any(Message.class)))
@@ -85,7 +83,7 @@ class ChatServiceTest {
 
     @Test
     void ask_newConversation_returnsNewId_andSavesQuestionAnswerAndSources() {
-        when(ragService.answer(anyString(), anyList())).thenReturn(answerWithSource());
+        when(ragService.answer(anyString(), anyList(), any())).thenReturn(answerWithSource());
 
         ChatService.ChatResult result = chatService.ask(principal, null, "所定労働時間は？");
 
@@ -109,10 +107,20 @@ class ChatServiceTest {
         assertEquals(0.9, sources.getValue().get(0).getSimilarity(), 1e-9);
     }
 
+    /** 新規会話では履歴が空のため、lastQuery は null で渡ること。 */
+    @Test
+    void ask_newConversation_passesNullLastQuery() {
+        when(ragService.answer(anyString(), anyList(), any())).thenReturn(answerWithSource());
+
+        chatService.ask(principal, null, "所定労働時間は？");
+
+        verify(ragService).answer(eq("所定労働時間は？"), eq(List.of()), isNull());
+    }
+
     @Test
     void ask_existingConversation_returnsSameId() {
         when(conversationRepository.findByIdAndUserId(10L, 1L)).thenReturn(Optional.of(conversation));
-        when(ragService.answer(anyString(), anyList())).thenReturn(answerWithSource());
+        when(ragService.answer(anyString(), anyList(), any())).thenReturn(answerWithSource());
 
         ChatService.ChatResult result = chatService.ask(principal, 10L, "それは何時までですか");
 
@@ -127,11 +135,14 @@ class ChatServiceTest {
         assertThrows(IllegalArgumentException.class,
                 () -> chatService.ask(principal, 99L, "質問"));
 
-        verify(ragService, never()).answer(anyString(), anyList());
+        verify(ragService, never()).answer(anyString(), anyList(), any());
         verify(messageRepository, never()).save(any(Message.class));
     }
 
-    /** 回帰テスト: 履歴が古い順で、ユーザー発言の本文が落ちないこと。 */
+    /**
+     * 回帰テスト: 履歴が古い順で、ユーザー発言の本文が落ちないこと。
+     * あわせて、直前のユーザー質問が lastQuery として渡ること。
+     */
     @Test
     void ask_historyIsChronological_andKeepsUserContent() {
         when(conversationRepository.findByIdAndUserId(10L, 1L)).thenReturn(Optional.of(conversation));
@@ -144,20 +155,21 @@ class ChatServiceTest {
         when(newerAssistant.getContent()).thenReturn("前の回答");
         when(messageRepository.findByConversationIdOrderByCreatedAtDesc(eq(10L), any(Limit.class)))
                 .thenReturn(new ArrayList<>(List.of(newerAssistant, olderUser)));
-        when(ragService.answer(anyString(), anyList())).thenReturn(answerWithSource());
+        when(ragService.answer(anyString(), anyList(), any())).thenReturn(answerWithSource());
 
         chatService.ask(principal, 10L, "次の質問");
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<String>> history = ArgumentCaptor.forClass(List.class);
-        verify(ragService).answer(eq("次の質問"), history.capture());
+        // lastQuery は直前のユーザー質問（検索クエリ連結用）
+        verify(ragService).answer(eq("次の質問"), history.capture(), eq("前の質問"));
         assertEquals(List.of("ユーザー: 前の質問", "アシスタント: 前の回答"), history.getValue());
     }
 
     /** 根拠なし（該当なし回答）でも回答が履歴に残ること。 */
     @Test
     void ask_noRetrieved_stillSavesAnswer() {
-        when(ragService.answer(anyString(), anyList()))
+        when(ragService.answer(anyString(), anyList(), any()))
                 .thenReturn(new RagService.Answer("資料に該当する情報がありません。", List.of()));
 
         ChatService.ChatResult result = chatService.ask(principal, null, "おすすめのラーメン屋は？");
@@ -172,13 +184,10 @@ class ChatServiceTest {
         assertTrue(sources.getValue().isEmpty());
     }
 
-    /**
-     * 汎用エラーメッセージを当てた後の形でも、
-     * 質問だけが残らず、エラー文が回答として保存されること。
-     */
+    /** 汎用エラーメッセージでも、質問だけが残らず、エラー文が回答として保存されること。 */
     @Test
     void ask_genericErrorAnswer_savesQuestionAndErrorPair() {
-        when(ragService.answer(anyString(), anyList()))
+        when(ragService.answer(anyString(), anyList(), any()))
                 .thenReturn(new RagService.Answer(
                         "回答の生成に失敗しました。時間をおいて再度お試しください。", List.of()));
 
