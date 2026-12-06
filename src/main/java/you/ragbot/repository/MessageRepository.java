@@ -15,6 +15,6 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     List<Message> findByConversationIdOrderByCreatedAtDesc(Long conversationId, Limit limit);
 
     /** 会話履歴取得用、根拠を含めた古い順に全権取得 */
-    @EntityGraph(attributePaths = "messages")
+    @EntityGraph(attributePaths = "sources")
     List<Message> findAllByConversationIdOrderByCreatedAtAsc(Long conversationId);
 }

@@ -73,6 +73,11 @@ public class SecurityConfig {
                         })
                 )
 
+                .logout(logout -> logout
+                        .logoutUrl(LOGOUT_PATH)
+                        .logoutSuccessUrl(LOGIN_PAGE)
+                )
+
                 // ------ 例外処理 -------
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint((request, response, _) -> {

@@ -16,7 +16,7 @@ import java.util.List;
 public class Message {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private int id; // id
+    private long id; // id
     private String role; // user、assistantのどちらか
     private String content; // 内容
     private LocalDateTime createdAt; // 作成日時

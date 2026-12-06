@@ -13,6 +13,7 @@ public class Constants {
 
     // -------- API --------
     public static final String LOGIN_PATH = "/api/login";
+    public static final String LOGOUT_PATH = "/api/logout";
 
     // --- user専用 ---
     public static final String CHAT_PATH = "/user/api/chat";
