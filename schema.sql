@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS messages (
     conversation_id BIGINT    NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
     role            VARCHAR(20) NOT NULL,
     content         TEXT      NOT NULL,
+    status          VARCHAR(20) NOT NULL DEFAULT 'COMPLETED',
     created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

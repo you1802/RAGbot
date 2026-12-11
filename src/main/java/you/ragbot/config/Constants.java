@@ -17,6 +17,7 @@ public class Constants {
 
     // --- user専用 ---
     public static final String CHAT_PATH = "/user/api/chat";
+    public static final String CHAT_STREAM_PATH = "/user/api/chat/stream";
     public static final String CONVERSATIONS_PATH = "/user/api/conversations";
     public static final String CONVERSATION_MESSAGE_PATH = "/user/api/conversation_message";
     public static final String DELETE_CONVERSATION_PATH = "/user/api/delete_conversation";
@@ -51,6 +52,8 @@ public class Constants {
     public static final String NO_MATCH_MESSAGE = "資料に該当する情報がありません。";
     public static final String RATE_LIMIT_MESSAGE = "本日の利用上限に達しました。時間をおいて再度お試しください。";
     public static final String GENERIC_ERROR_MESSAGE = "回答の生成に失敗しました。時間をおいて再度お試しください。";
+    public static final String STREAMING_CANCEL_MESSAGE = "回答が中断されました。";
+    public static final String MESSAGE_SAVE_FAIL_MESSAGE = "メッセージの保存に失敗しました。";
 
     // --- システムプロンプト ---
     public static final String SYSTEM_PROMPT = """

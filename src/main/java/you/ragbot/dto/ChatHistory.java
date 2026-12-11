@@ -1,5 +1,7 @@
 package you.ragbot.dto;
 
+import you.ragbot.entity.Message;
+
 import java.util.List;
 
 /**
@@ -8,4 +10,4 @@ import java.util.List;
  * @param content 内容
  * @param evidences 根拠
  */
-public record ChatHistory(String role, String content, List<Evidence> evidences) {}
+public record ChatHistory(String role, String content, List<Evidence> evidences, Message.Status status) {}

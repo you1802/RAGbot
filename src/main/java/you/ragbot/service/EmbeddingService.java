@@ -13,6 +13,7 @@ import java.util.function.Supplier;
 
 import static you.ragbot.config.Constants.*;
 
+/** テキスト埋め込みを担当するクラス */
 @Service
 @RequiredArgsConstructor
 public class EmbeddingService {

@@ -6,11 +6,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 import you.ragbot.entity.Chunk;
+import you.ragbot.exception.RelatedChunkNotFoundException;
 import you.ragbot.repository.ChunkRepository;
-import you.ragbot.repository.ConversationRepository;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 import static you.ragbot.config.Constants.*;
 
@@ -28,6 +30,8 @@ public class RagService {
     /** 質問応答の結果 */
     public record Answer(String answer, List<Retrieved> retrieved) {}
 
+    public record StreamAnswer(Supplier<Flux<String>> fluxSupplier, List<Retrieved> retrieved) {}
+
     /** 質問と質問履歴と前回の質問から答えを生成する */
     public Answer answer(String query, List<String> historyTurns, String lastQuery) {
         String embQuery = lastQuery == null ? query : lastQuery + " " + query; //　前回の質問がある場合は前回の質問を結合してベクター取得用にする
@@ -44,6 +48,26 @@ public class RagService {
             return new Answer(text, List.of()); // エラーメッセージと空のリストを返す
         }
         return new Answer(text, retrievedList); // AIの返答と根拠のチャンクを返す
+    }
+
+    public StreamAnswer streamAnswer(String query, List<String> historyTurns, String lastQuery) throws RelatedChunkNotFoundException {
+        String embQuery = lastQuery == null ? query : lastQuery + " " + query; //　前回の質問がある場合は前回の質問を結合してベクター取得用にする
+
+        float[] queryVector = embeddingService.embedQuery(embQuery); // 質問のベクターを取得
+        List<Retrieved> retrievedList = searchChunks(queryVector); // DBから関係するチャンクを検索
+
+        if (retrievedList.isEmpty()) { // 関連チャンクがない場合は、AIに問い合わせをせずに例外を投げて下流でハンドリングする
+            throw new RelatedChunkNotFoundException("関連チャンクがありません。");
+        }
+
+        String userPrompt = generateUserPrompt(query, retrievedList, historyTurns); // 送るプロンプトを生成する
+        Supplier<Flux<String>> fluxSupplier = () -> // 必要な時まで処理を遅延させるためにsupplierでラップ
+                chatClient.prompt()
+                        .system(SYSTEM_PROMPT)
+                        .user(userPrompt)
+                        .stream().content();
+
+        return new StreamAnswer(fluxSupplier, retrievedList);
     }
 
     private List<Retrieved> searchChunks(float[] queryVector) {

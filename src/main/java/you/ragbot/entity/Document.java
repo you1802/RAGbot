@@ -16,9 +16,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class Document {
-    /**
-     * 文書取り込み処理の進行状況
-     */
+    /** 文書取り込み処理の進行状況 */
     public enum Status {
         PENDING, // 受付済み、待機中
         PROCESSING, // 処理中
