@@ -32,7 +32,7 @@ public class SecurityConfig {
 
         http.authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll() // サーバー内部で発生する転送(FORWARD),エラー処理(ERROR)はすべて許可
-                        .requestMatchers(LOGIN_PAGE).permitAll() // ログインページは全員許可
+                        .requestMatchers(LOGIN_PAGE, CSS_PATH, JS_PATH).permitAll() // ログインページとJS、CSSは全員許可
                         .requestMatchers("/user/**").hasRole(AUTH_USER) // USER専用ページとapi
                         .requestMatchers("/admin/**").hasRole(AUTH_ADMIN) // ADMIN専用ページとapi
                         .requestMatchers("/test/**").permitAll() // テスト用あとで削除

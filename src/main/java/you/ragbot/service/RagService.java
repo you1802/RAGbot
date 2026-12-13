@@ -30,26 +30,10 @@ public class RagService {
     /** 質問応答の結果 */
     public record Answer(String answer, List<Retrieved> retrieved) {}
 
+    /** ストリーミング用のFluxサプライヤーと根拠のリスト */
     public record StreamAnswer(Supplier<Flux<String>> fluxSupplier, List<Retrieved> retrieved) {}
 
-    /** 質問と質問履歴と前回の質問から答えを生成する */
-    public Answer answer(String query, List<String> historyTurns, String lastQuery) {
-        String embQuery = lastQuery == null ? query : lastQuery + " " + query; //　前回の質問がある場合は前回の質問を結合してベクター取得用にする
-
-        float[] queryVector = embeddingService.embedQuery(embQuery); // 質問のベクターを取得
-        List<Retrieved> retrievedList = searchChunks(queryVector); // DBから関係するチャンクを検索
-        if (retrievedList.isEmpty()) {
-            return new Answer(NO_MATCH_MESSAGE, retrievedList); // 検索結果が空の場合はジェミニを呼ばずに結果を返す
-        }
-        String userPrompt = generateUserPrompt(query, retrievedList, historyTurns); // 送るプロンプトを生成する
-
-        String text = sendPrompt(userPrompt);
-        if (RATE_LIMIT_MESSAGE.equals(text) || GENERIC_ERROR_MESSAGE.equals(text)) { // 返答がエラーメッセージの場合
-            return new Answer(text, List.of()); // エラーメッセージと空のリストを返す
-        }
-        return new Answer(text, retrievedList); // AIの返答と根拠のチャンクを返す
-    }
-
+    /** 質問からベクターを生成して、DBに関連チャンク問い合わせをし、関連チャンクがあればストリーミング用サプライヤーと根拠を組み立てて返す */
     public StreamAnswer streamAnswer(String query, List<String> historyTurns, String lastQuery) throws RelatedChunkNotFoundException {
         String embQuery = lastQuery == null ? query : lastQuery + " " + query; //　前回の質問がある場合は前回の質問を結合してベクター取得用にする
 
@@ -70,6 +54,7 @@ public class RagService {
         return new StreamAnswer(fluxSupplier, retrievedList);
     }
 
+    /** データーベースから関連チャンクを検索するペルパー */
     private List<Retrieved> searchChunks(float[] queryVector) {
         double maxDistance = 1.0 - SIMILARITY_THRESHOLD; // コサイン類似度をコサイン距離に変換。
         SearchResults<Chunk> results = chunkRepository.searchByEmbeddingNear( // DBから質問に関係あるチャンクを検索する
@@ -128,5 +113,23 @@ public class RagService {
                 # 質問
                 %s
                 """.formatted(context, history, query);
+    }
+
+    /** 質問と質問履歴と前回の質問から答えを生成する。非ストリーミング */
+    public Answer answer(String query, List<String> historyTurns, String lastQuery) {
+        String embQuery = lastQuery == null ? query : lastQuery + " " + query; //　前回の質問がある場合は前回の質問を結合してベクター取得用にする
+
+        float[] queryVector = embeddingService.embedQuery(embQuery); // 質問のベクターを取得
+        List<Retrieved> retrievedList = searchChunks(queryVector); // DBから関係するチャンクを検索
+        if (retrievedList.isEmpty()) {
+            return new Answer(NO_MATCH_MESSAGE, retrievedList); // 検索結果が空の場合はジェミニを呼ばずに結果を返す
+        }
+        String userPrompt = generateUserPrompt(query, retrievedList, historyTurns); // 送るプロンプトを生成する
+
+        String text = sendPrompt(userPrompt);
+        if (RATE_LIMIT_MESSAGE.equals(text) || GENERIC_ERROR_MESSAGE.equals(text)) { // 返答がエラーメッセージの場合
+            return new Answer(text, List.of()); // エラーメッセージと空のリストを返す
+        }
+        return new Answer(text, retrievedList); // AIの返答と根拠のチャンクを返す
     }
 }
