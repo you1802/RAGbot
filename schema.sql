@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS conversations (
     user_id    BIGINT      NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     title      VARCHAR(255),
     created_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at
+    updated_at TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS messages (
