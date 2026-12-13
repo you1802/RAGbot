@@ -1,115 +1,230 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html xmlns:th="http://thymeleaf.org" lang="ja">
 <head>
     <meta charset="UTF-8">
-    <title>Ragボット管理者画面</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RAGボット管理者画面</title>
     <!-- csrfトークンとヘッダー -->
     <meta name="_csrf" th:content="${_csrf.token}">
     <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+          rel="stylesheet"
+          integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+          crossorigin="anonymous">
 </head>
-<body>
-    <div id="documents-layout">
-        <form id="upload-form">
-            <input id="upload-files" type="file" name="files" multiple>
-            <button type="submit">アップロード</button>
-        </form>
-        <ul id="upload-results"></ul>
-        <table>
-            <thead>
-            <tr><th>ファイル名</th><th>ステータス</th><th>作成日時</th><th></th></tr>
-            </thead>
-            <tbody id="document-list"></tbody>
-        </table>
+<body class="bg-body-tertiary">
+
+<header class="navbar bg-white border-bottom sticky-top">
+    <div class="container-fluid px-3 px-lg-4">
+        <div>
+            <span class="navbar-brand fw-bold mb-0">RAGボット</span>
+            <span class="text-body-secondary small d-none d-sm-inline">管理者画面</span>
+        </div>
+        <button id="logout" class="btn btn-outline-secondary btn-sm" type="button">ログアウト</button>
+    </div>
+</header>
+
+<main id="documents-layout" class="container py-4 py-lg-5">
+    <div class="mb-4">
+        <h1 class="h2 fw-bold mb-2">文書管理</h1>
+        <p class="text-body-secondary mb-0">
+            チャットで検索対象にする文書のアップロードと、取り込み状況の確認ができます。
+        </p>
     </div>
 
-    <script>
-        "use strict";
+    <section class="card border-0 shadow-sm mb-4" aria-labelledby="upload-heading">
+        <div class="card-body p-4">
+            <h2 id="upload-heading" class="h5 fw-bold mb-3">文書をアップロード</h2>
+            <form id="upload-form">
+                <label class="form-label" for="upload-files">ファイル</label>
+                <div class="d-flex flex-column flex-sm-row gap-2">
+                    <input id="upload-files" class="form-control" type="file" name="files" multiple>
+                    <button id="upload-button" class="btn btn-primary flex-shrink-0" type="submit">
+                        アップロード
+                    </button>
+                </div>
+                <div class="form-text">複数のファイルをまとめて選択できます。</div>
+            </form>
+            <ul id="upload-results" class="list-group mt-3"></ul>
+        </div>
+    </section>
 
-        const DOCUMENTS_PATH = "/admin/api/documents";
-        const DOCUMENT_STATUS_PATH = "/admin/api/document_status";
-        const DELETE_DOCUMENT_PATH = "/admin/api/document_delete";
-        const UPLOAD_DOCUMENT_PATH = "/admin/api/document_upload";
+    <section class="card border-0 shadow-sm overflow-hidden" aria-labelledby="documents-heading">
+        <div class="card-body p-4 pb-3">
+            <h2 id="documents-heading" class="h5 fw-bold mb-0">登録済み文書</h2>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th scope="col" class="ps-4">ファイル名</th>
+                    <th scope="col">ステータス</th>
+                    <th scope="col">作成日時</th>
+                    <th scope="col" class="pe-4"><span class="visually-hidden">操作</span></th>
+                </tr>
+                </thead>
+                <tbody id="document-list"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
 
-        const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
-        const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
+<script>
+    "use strict";
 
-        function csrfHeaders() {
-            return csrfToken && csrfHeader ? { [csrfHeader]: csrfToken } : {};
+    const DOCUMENTS_PATH = "/admin/api/documents";
+    const DOCUMENT_STATUS_PATH = "/admin/api/document_status";
+    const DELETE_DOCUMENT_PATH = "/admin/api/document_delete";
+    const UPLOAD_DOCUMENT_PATH = "/admin/api/document_upload";
+    const LOGOUT_PATH = "/api/logout";
+
+    const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+    const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
+
+    function csrfHeaders() {
+        return csrfToken && csrfHeader ? { [csrfHeader]: csrfToken } : {};
+    }
+
+    function el(tag, text, className) {
+        const node = document.createElement(tag);
+        if (text != null) node.textContent = text;
+        if (className) node.className = className;
+        return node;
+    }
+
+    function statusBadge(status) {
+        const colors = {
+            COMPLETED: "text-bg-success",
+            PROCESSING: "text-bg-primary",
+            PENDING: "text-bg-secondary",
+            FAILED: "text-bg-danger",
+        };
+        return el("span", status, `badge ${colors[status] ?? "text-bg-secondary"}`);
+    }
+
+    function formatCreatedAt(createdAt) {
+        if (typeof createdAt !== "string") return createdAt ?? "";
+        const date = new Date(createdAt);
+        if (Number.isNaN(date.getTime())) return createdAt;
+        return new Intl.DateTimeFormat("ja-JP", {
+            dateStyle: "medium",
+            timeStyle: "short",
+        }).format(date);
+    }
+
+    let pollingTimer = null;
+
+    async function loadDocuments() {
+        const res = await fetch(DOCUMENTS_PATH, { headers: csrfHeaders() });
+        if (!res.ok) return;
+        const documents = await res.json(); // DocumentSummary { id, filename, status, createdAt }
+        const tbody = document.getElementById("document-list");
+        tbody.replaceChildren();
+
+        if (documents.length === 0) {
+            const tr = el("tr");
+            const td = el("td", "登録済みの文書はありません。", "text-center text-body-secondary py-4");
+            td.colSpan = 4;
+            tr.appendChild(td);
+            tbody.appendChild(tr);
         }
 
-        function el(tag, text) {
-            const node = document.createElement(tag);
-            if (text != null) node.textContent = text;
-            return node;
-        }
+        let needsPolling = false;
+        documents.forEach((doc) => {
+            const tr = el("tr");
+            tr.appendChild(el("td", doc.filename, "fw-semibold text-break ps-4"));
 
-        let pollingTimer = null;
+            const status = el("td");
+            status.appendChild(statusBadge(doc.status));
+            tr.appendChild(status);
 
-        async function loadDocuments() {
-            const res = await fetch(DOCUMENTS_PATH, { headers: csrfHeaders() });
-            if (!res.ok) return;
-            const documents = await res.json(); // DocumentSummary { id, filename, status, createdAt }
-            const tbody = document.getElementById("document-list");
-            tbody.replaceChildren();
-            let needsPolling = false;
-            documents.forEach((doc) => {
-                const tr = el("tr");
-                tr.appendChild(el("td", doc.filename));
-                tr.appendChild(el("td", doc.status));
-                tr.appendChild(el("td", doc.createdAt));
-                const del = el("button", "削除");
-                del.type = "button";
-                del.addEventListener("click", () => deleteDocument(doc.id));
-                const action = el("td");
-                action.appendChild(del);
-                tr.appendChild(action);
-                tbody.appendChild(tr);
-                if (doc.status === "PENDING" || doc.status === "PROCESSING") needsPolling = true;
+            tr.appendChild(el("td", formatCreatedAt(doc.createdAt), "text-body-secondary text-nowrap"));
+
+            const del = el("button", "削除", "btn btn-outline-danger btn-sm");
+            del.type = "button";
+            del.addEventListener("click", () => deleteDocument(doc.id));
+            const action = el("td", null, "text-end pe-4");
+            action.appendChild(del);
+            tr.appendChild(action);
+            tbody.appendChild(tr);
+            if (doc.status === "PENDING" || doc.status === "PROCESSING") needsPolling = true;
+        });
+        // 取り込み中の文書がある間だけ一覧を再取得する
+        clearTimeout(pollingTimer);
+        if (needsPolling) pollingTimer = setTimeout(loadDocuments, 3000);
+    }
+
+    async function deleteDocument(id) {
+        const url = `${DELETE_DOCUMENT_PATH}?id=${encodeURIComponent(id)}`;
+        const res = await fetch(url, { method: "DELETE", headers: csrfHeaders() });
+        if (!res.ok) return;
+        await loadDocuments();
+    }
+
+    document.getElementById("upload-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const input = document.getElementById("upload-files");
+        if (input.files.length === 0) return;
+        const body = new FormData();
+        [...input.files].forEach((file) => body.append("files", file));
+        const list = document.getElementById("upload-results");
+        list.replaceChildren();
+        const uploadButton = document.getElementById("upload-button");
+        uploadButton.disabled = true;
+        let results;
+        try {
+            const res = await fetch(UPLOAD_DOCUMENT_PATH, {
+                method: "POST",
+                headers: csrfHeaders(),
+                body,
             });
-            // 取り込み中の文書がある間だけ一覧を再取得する
-            clearTimeout(pollingTimer);
-            if (needsPolling) pollingTimer = setTimeout(loadDocuments, 3000);
-        }
-
-        async function deleteDocument(id) {
-            const url = `${DELETE_DOCUMENT_PATH}?id=${encodeURIComponent(id)}`;
-            const res = await fetch(url, { method: "DELETE", headers: csrfHeaders() });
-            if (!res.ok) return;
-            await loadDocuments();
-        }
-
-        document.getElementById("upload-form").addEventListener("submit", async (event) => {
-            event.preventDefault();
-            const input = document.getElementById("upload-files");
-            if (input.files.length === 0) return;
-            const body = new FormData();
-            [...input.files].forEach((file) => body.append("files", file));
-            const list = document.getElementById("upload-results");
-            list.replaceChildren();
-            let results;
-            try {
-                const res = await fetch(UPLOAD_DOCUMENT_PATH, {
-                    method: "POST",
-                    headers: csrfHeaders(),
-                    body,
-                });
-                if (!res.ok) {
-                    list.appendChild(el("li", "アップロードに失敗しました。"));
-                    return;
-                }
-                results = await res.json(); // UploadResult { filename, success, message }
-            } catch {
-                list.appendChild(el("li", "アップロードに失敗しました。"));
+            if (!res.ok) {
+                list.appendChild(el("li", "アップロードに失敗しました。",
+                    "list-group-item list-group-item-danger"));
                 return;
             }
-            results.forEach((r) => {
-                list.appendChild(el("li", `${r.filename}: ${r.message}`));
-            });
-            input.value = "";
-            await loadDocuments();
+            results = await res.json(); // UploadResult { filename, success, message }
+        } catch {
+            list.appendChild(el("li", "アップロードに失敗しました。",
+                "list-group-item list-group-item-danger"));
+            return;
+        } finally {
+            uploadButton.disabled = false;
+        }
+        results.forEach((r) => {
+            list.appendChild(el("li", `${r.filename}: ${r.message}`,
+                `list-group-item ${r.success ? "list-group-item-success" : "list-group-item-danger"}`));
         });
+        input.value = "";
+        await loadDocuments();
+    });
 
-        loadDocuments();
-    </script>
+    document.getElementById("logout").addEventListener("click", async (event) => {
+        const logoutButton = event.currentTarget;
+        logoutButton.disabled = true;
+        try {
+            const res = await fetch(LOGOUT_PATH, {
+                method: "POST",
+                headers: csrfHeaders(),
+                credentials: "same-origin",
+            });
+            if (!res.ok) throw new Error("logout request failed");
+
+            // JSONでcodeを返す場合も、HTTP 200だけでは成功とみなさない
+            if ((res.headers.get("content-type") ?? "").includes("application/json")) {
+                const result = await res.json().catch(() => null);
+                if (result && typeof result.code === "number" && result.code !== 200) {
+                    throw new Error("logout failed");
+                }
+            }
+            window.location.href = "/login";
+        } catch {
+            logoutButton.disabled = false;
+            alert("ログアウトに失敗しました。時間をおいて再度お試しください。");
+        }
+    });
+
+    loadDocuments();
+</script>
 </body>
 </html>
