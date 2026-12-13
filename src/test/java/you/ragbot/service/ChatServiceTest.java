@@ -33,7 +33,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** ChatService.ask() の単体テスト。全てモックのため、Flash / 埋め込みの RPD は消費しません。DB も不要です。 */
+/** ChatService.ask()の単体テスト。全てモックのため、Flash/埋め込みのRPDは消費しない。DBも不要。 */
 class ChatServiceTest {
 
     private ConversationRepository conversationRepository;
@@ -42,6 +42,7 @@ class ChatServiceTest {
     private UserRepository userRepository;
     private RagService ragService;
     private ChatService chatService;
+    private MessagePersistenceService messagePersistenceService;
 
     private CustomUserDetails principal;
     private User userEntity;
@@ -55,8 +56,9 @@ class ChatServiceTest {
         messageSourceRepository = mock(MessageSourceRepository.class);
         userRepository = mock(UserRepository.class);
         ragService = mock(RagService.class);
+        messagePersistenceService = mock(MessagePersistenceService.class);
         chatService = new ChatService(conversationRepository, messageRepository,
-                messageSourceRepository, userRepository, ragService);
+                messageSourceRepository, userRepository, ragService, messagePersistenceService);
 
         userEntity = mock(User.class);
         when(userEntity.getId()).thenReturn(1L);
