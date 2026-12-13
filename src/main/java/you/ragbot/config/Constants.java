@@ -6,6 +6,10 @@ import java.util.Set;
  * 共通定数のクラス
  */
 public class Constants {
+    // -------- HTMLコンポーネント --------
+    public static final String CSS_PATH = "/css/**";
+    public static final String JS_PATH = "/js/**";
+
     // -------- エンドポイント ---------
     public static final String LOGIN_PAGE = "/login";
     public static final String USER_PAGE = "/user/home";

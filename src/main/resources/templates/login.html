@@ -2,33 +2,125 @@
 <html xmlns:th="http://thymeleaf.org" lang="ja">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <!-- csrfトークンとヘッダー -->
     <meta name="_csrf" th:content="${_csrf.token}">
     <meta name="_csrf_header" th:content="${_csrf.headerName}">
-    <title>RAGボットデモログイン画面</title>
+    <title>RAGボットデモ｜ログイン</title>
+
+    <!-- bootstrap -->
+    <link href="/css/bootstrap.min.css"
+          rel="stylesheet">
 </head>
-<body>
+<body class="bg-body-tertiary">
 
-<div class="login-container">
-    <h2>RAGボットデモログイン画面</h2>
+<main class="container py-4 py-lg-5">
+    <div class="row justify-content-center g-4">
+        <div class="col-lg-11 col-xl-10">
+            <header class="mb-4">
+                <p class="text-primary fw-semibold mb-1">RAGボットデモ</p>
+                <h1 class="h2 fw-bold mb-2">社内文書Q&amp;Aチャットボット</h1>
+                <p class="text-body-secondary mb-0">
+                    登録済みのサンプル文書を検索し、根拠となる文書名・ページとともに回答するデモです。
+                </p>
+            </header>
 
-    <!-- ログインフォーム -->
-    <form id="login-form">
-        <div class="form-group">
-            <label for="username">ユーザー名</label>
-            <input type="text" id="username" name="username" required autofocus />
+            <div class="row g-4 align-items-start">
+                <div class="col-lg-7">
+                    <section class="card border-0 shadow-sm mb-4" aria-labelledby="notes-heading">
+                        <div class="card-body p-4">
+                            <h2 id="notes-heading" class="h5 fw-bold mb-3">ご利用上の注意事項</h2>
+                            <ul class="mb-0 ps-3">
+                                <li class="mb-2">
+                                    ポートフォリオ用のデモです。回答はサンプル文書に基づくため、実際の社内規定として利用しないでください。
+                                </li>
+                                <li class="mb-2">
+                                    AIが回答文を生成するため、表現や内容に誤りが含まれる場合があります。あわせて表示される根拠文書とページをご確認ください。
+                                </li>
+                                <li class="mb-2">
+                                    文書に記載のない内容には、該当する情報がない旨を回答します。画像やグラフだけに書かれた情報、スキャンPDFの文字は読み取り対象外です。
+                                </li>
+                                <li class="mb-2">
+                                    個人情報や機密情報は入力しないでください。デモではGemini APIの無料枠を使用しており、送信した内容がGoogleの製品改善等に使われる場合があります。
+                                </li>
+                                <li class="mb-2">
+                                    無料枠の利用上限に達した場合は、一時的に回答できないことがあります。時間をおいて再度お試しください。
+                                </li>
+                                <li>
+                                    新規アカウント登録機能はありません。管理者が作成したアカウントでログインしてください。
+                                </li>
+                            </ul>
+                        </div>
+                    </section>
+
+                    <section class="card border-0 shadow-sm" aria-labelledby="questions-heading">
+                        <div class="card-body p-4 pb-2">
+                            <h2 id="questions-heading" class="h5 fw-bold mb-2">想定質問</h2>
+                            <p class="text-body-secondary mb-0">
+                                ログイン後、サンプル文書に対して次のような質問ができます。
+                            </p>
+                        </div>
+                        <ul class="list-group list-group-flush">
+                            <li class="list-group-item px-4">有給について教えて</li>
+                            <li class="list-group-item px-4">
+                                それって勤務年数で増えるの？
+                                <span class="text-body-secondary small">（直前の質問に続く追質問）</span>
+                            </li>
+                            <li class="list-group-item px-4">フレックスタイムのコアタイムは？</li>
+                            <li class="list-group-item px-4">経費精算の期限はいつですか？</li>
+                            <li class="list-group-item px-4">在宅勤務の手当はいくらですか？</li>
+                            <li class="list-group-item px-4">
+                                社員旅行の行き先は？
+                                <span class="text-body-secondary small">（文書にない質問の例）</span>
+                            </li>
+                        </ul>
+                    </section>
+                </div>
+
+                <div class="col-lg-5">
+                    <section class="card border-0 shadow-sm" aria-labelledby="login-heading">
+                        <div class="card-body p-4">
+                            <h2 id="login-heading" class="h4 fw-bold mb-4">ログイン</h2>
+
+                            <!-- ログインフォーム -->
+                            <form id="login-form">
+                                <div class="mb-3">
+                                    <label class="form-label" for="username">ユーザー名</label>
+                                    <input class="form-control" type="text" id="username" name="username"
+                                           autocomplete="username" required autofocus>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label" for="password">パスワード</label>
+                                    <input class="form-control" type="password" id="password" name="password"
+                                           autocomplete="current-password" required>
+                                </div>
+
+                                <div id="error-message" class="alert alert-danger py-2" role="alert"
+                                     style="display: none;"></div>
+
+                                <button id="login-button" class="btn btn-primary w-100" type="submit">
+                                    ログイン
+                                </button>
+                            </form>
+
+                            <hr class="my-4">
+
+                            <p class="text-body-secondary small mb-2">
+                                ソースコードや設計の詳細はGitHubで公開しています。
+                            </p>
+                            <a class="btn btn-outline-dark w-100"
+                               href="https://github.com/you1802/RAGbot"
+                               target="_blank" rel="noopener noreferrer">
+                                GitHubでソースコードを見る
+                            </a>
+                        </div>
+                    </section>
+                </div>
+            </div>
         </div>
-
-        <div class="form-group">
-            <label for="password">パスワード</label>
-            <input type="password" id="password" name="password" required />
-        </div>
-
-        <p id="error-message" style="display: none; color: red;"></p>
-
-        <button id="login-button" type="submit">ログイン</button>
-    </form>
-</div>
+    </div>
+</main>
 
 <script>
     document.addEventListener('DOMContentLoaded', () => {
