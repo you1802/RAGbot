@@ -1,37 +1,95 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html xmlns:th="http://thymeleaf.org" lang="ja">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>RAGボットチャット画面</title>
     <!-- csrfトークンとヘッダー -->
     <meta name="_csrf" th:content="${_csrf.token}">
+    <!-- bootstrap -->
     <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <link href="/css/bootstrap.min.css"
+          rel="stylesheet">
 
     <style>
+        #messages {
+            height: calc(100vh - 215px);
+            min-height: 360px;
+            overflow-y: auto;
+        }
+
         #messages p {
             white-space: pre-wrap;
             overflow-wrap: anywhere;
         }
+
+        #conversation-list {
+            max-height: calc(100vh - 205px);
+            overflow-y: auto;
+        }
+
+        .message-bubble {
+            max-width: min(760px, 92%);
+        }
+
+        .conversation-title {
+            min-width: 0;
+        }
+
+        @media (max-width: 767.98px) {
+            #messages {
+                height: 55vh;
+                min-height: 320px;
+            }
+
+            #conversation-list {
+                max-height: 200px;
+            }
+        }
     </style>
-
-
 </head>
-<body>
-<div id="chat-layout" style="display:flex; gap:16px;">
+<body class="bg-body-tertiary">
 
-    <aside style="width:260px; flex-shrink:0;">
-        <button id="new-conversation" type="button">新しい会話</button>
-        <ul id="conversation-list" style="list-style:none; padding:0;"></ul>
-    </aside>
-    <main style="flex:1;">
-        <div id="messages"></div>
-        <form id="chat-form">
-            <textarea id="query" placeholder="質問を入力してください" rows="3" style="width:100%;"></textarea>
-            <button id="send" type="submit">送信</button>
-        </form>
-    </main>
-</div>
+<header class="navbar bg-white border-bottom sticky-top">
+    <div class="container-fluid px-3 px-lg-4">
+        <div>
+            <span class="navbar-brand fw-bold mb-0">RAGボット</span>
+            <span class="text-body-secondary small d-none d-sm-inline">社内文書Q&amp;Aデモ</span>
+        </div>
+        <button id="logout" class="btn btn-outline-secondary btn-sm" type="button">ログアウト</button>
+    </div>
+</header>
 
+<main class="container-fluid px-3 px-lg-4 py-3">
+    <div id="chat-layout" class="row g-3 align-items-start">
+        <aside class="col-md-4 col-lg-3 col-xl-2">
+            <section class="card border-0 shadow-sm" aria-labelledby="conversations-heading">
+                <div class="card-body p-3">
+                    <h1 id="conversations-heading" class="h6 fw-bold mb-3">会話履歴</h1>
+                    <button id="new-conversation" class="btn btn-primary w-100" type="button">
+                        新しい会話
+                    </button>
+                </div>
+                <ul id="conversation-list" class="list-group list-group-flush border-top"></ul>
+            </section>
+        </aside>
+
+        <div class="col-md-8 col-lg-9 col-xl-10">
+            <section class="card border-0 shadow-sm overflow-hidden" aria-label="チャット">
+                <div id="messages" class="p-3 p-lg-4"></div>
+
+                <form id="chat-form" class="border-top bg-white p-3">
+                    <label class="visually-hidden" for="query">質問</label>
+                    <div class="d-flex gap-2 align-items-end">
+                        <textarea id="query" class="form-control" placeholder="質問を入力してください"
+                                  rows="3"></textarea>
+                        <button id="send" class="btn btn-primary flex-shrink-0" type="submit">送信</button>
+                    </div>
+                </form>
+            </section>
+        </div>
+    </div>
+</main>
 
 <script>
     "use strict";
@@ -40,6 +98,7 @@
     const CONVERSATIONS_PATH = "/user/api/conversations";
     const CONVERSATION_MESSAGE_PATH = "/user/api/conversation_message";
     const DELETE_CONVERSATION_PATH = "/user/api/delete_conversation";
+    const LOGOUT_PATH = "/api/logout";
 
     let currentConversationId = null;
 
@@ -50,31 +109,72 @@
         return csrfToken && csrfHeader ? {[csrfHeader]: csrfToken} : {};
     }
 
-    function el(tag, text) {
+    function el(tag, text, className) {
         const node = document.createElement(tag);
         if (text != null) node.textContent = text;
+        if (className) node.className = className;
         return node;
     }
 
+    function scrollMessagesToBottom() {
+        const messages = document.getElementById("messages");
+        messages.scrollTop = messages.scrollHeight;
+    }
+
+    function showEmptyState() {
+        const empty = el("div", null, "text-center text-body-secondary py-5");
+        empty.id = "empty-state";
+        empty.append(
+            el("p", "サンプル文書について質問してください。", "fw-semibold mb-1"),
+            el("p", "回答には根拠となる文書名とページが表示されます。", "small mb-0")
+        );
+        document.getElementById("messages").replaceChildren(empty);
+    }
+
     function renderEvidence(evidence) {
-        const details = el("details");
+        const details = el("details", null, "border rounded bg-body-tertiary px-3 py-2 mt-2");
         const label = evidence.pageNumber != null
             ? `${evidence.filename}（p.${evidence.pageNumber}）`
             : evidence.filename;
-        details.appendChild(el("summary", label));
-        details.appendChild(el("p", evidence.content));
+        details.appendChild(el("summary", label, "small fw-semibold"));
+        details.appendChild(el("p", evidence.content, "small mt-2 mb-1"));
         if (typeof evidence.similarity === "number") {
-            details.appendChild(el("small", `類似度: ${evidence.similarity.toFixed(2)}`)); // 類似度
+            details.appendChild(el("small", `類似度: ${evidence.similarity.toFixed(2)}`, "text-body-secondary")); // 類似度
         }
         return details;
     }
 
+    function createMessage(role, content) {
+        const isUser = role === "user";
+        const wrap = el("div", null,
+            `d-flex flex-column mb-3 ${isUser ? "align-items-end" : "align-items-start"}`);
+        const bubble = el("div", null,
+            `message-bubble rounded-3 px-3 py-2 shadow-sm ${isUser ? "bg-primary text-white" : "bg-white border"}`);
+        const label = el("div", isUser ? "質問" : "回答",
+            `small fw-bold mb-1 ${isUser ? "text-white-50" : "text-body-secondary"}`);
+        const contentP = el("p", content, "mb-0");
+        bubble.append(label, contentP);
+        wrap.appendChild(bubble);
+        return {wrap, bubble, contentP};
+    }
+
     function renderMessage(role, content, evidences) {
-        const wrap = el("div");
-        wrap.appendChild(el("strong", role === "user" ? "質問" : "回答"));
-        wrap.appendChild(el("p", content));
-        (evidences ?? []).forEach((e) => wrap.appendChild(renderEvidence(e)));
+        document.getElementById("empty-state")?.remove();
+        const {wrap, bubble} = createMessage(role, content);
+        (evidences ?? []).forEach((e) => bubble.appendChild(renderEvidence(e)));
         document.getElementById("messages").appendChild(wrap);
+        scrollMessagesToBottom();
+    }
+
+    function updateActiveConversation() {
+        document.querySelectorAll("[data-conversation-id]").forEach((button) => {
+            const active = currentConversationId != null
+                && button.dataset.conversationId === String(currentConversationId);
+            button.classList.toggle("btn-primary", active);
+            button.classList.toggle("btn-light", !active);
+            if (active) button.setAttribute("aria-current", "true");
+            else button.removeAttribute("aria-current");
+        });
     }
 
     async function loadConversations() {
@@ -85,17 +185,21 @@
         list.replaceChildren();
         conversations.forEach((c) => {
             const id = c.conversationId ?? c.id;
-            const li = el("li");
+            const li = el("li", null, "list-group-item d-flex gap-2 align-items-center px-2");
             const title = c.title && c.title.trim() !== "" ? c.title : "（無題）";
-            const open = el("button", title);
+            const open = el("button", title,
+                "btn btn-light btn-sm text-start flex-grow-1 text-truncate conversation-title");
             open.type = "button";
+            open.dataset.conversationId = String(id);
+            open.title = title;
             open.addEventListener("click", () => loadHistory(id));
-            const del = el("button", "削除");
+            const del = el("button", "削除", "btn btn-outline-danger btn-sm flex-shrink-0");
             del.type = "button";
             del.addEventListener("click", () => deleteConversation(id));
             li.append(open, del);
             list.appendChild(li);
         });
+        updateActiveConversation();
     }
 
     async function loadHistory(conversationId) {
@@ -104,6 +208,11 @@
         if (!res.ok) return;
         const histories = await res.json();
         currentConversationId = conversationId;
+        updateActiveConversation();
+        if (histories.length === 0) {
+            showEmptyState();
+            return;
+        }
         document.getElementById("messages").replaceChildren();
         histories.forEach((h) => renderMessage(h.role, h.content, h.evidences));
     }
@@ -114,14 +223,41 @@
         if (!res.ok) return;
         if (currentConversationId === conversationId) {
             currentConversationId = null;
-            document.getElementById("messages").replaceChildren();
+            showEmptyState();
         }
         await loadConversations();
     }
 
     document.getElementById("new-conversation").addEventListener("click", () => {
         currentConversationId = null;
-        document.getElementById("messages").replaceChildren();
+        updateActiveConversation();
+        showEmptyState();
+        document.getElementById("query").focus();
+    });
+
+    document.getElementById("logout").addEventListener("click", async (event) => {
+        const logoutButton = event.currentTarget;
+        logoutButton.disabled = true;
+        try {
+            const res = await fetch(LOGOUT_PATH, {
+                method: "POST",
+                headers: csrfHeaders(),
+                credentials: "same-origin",
+            });
+            if (!res.ok) throw new Error("logout request failed");
+
+            // JSONでcodeを返す場合も、HTTP 200だけでは成功とみなさない
+            if ((res.headers.get("content-type") ?? "").includes("application/json")) {
+                const result = await res.json().catch(() => null);
+                if (result && typeof result.code === "number" && result.code !== 200) {
+                    throw new Error("logout failed");
+                }
+            }
+            window.location.href = "/login";
+        } catch {
+            logoutButton.disabled = false;
+            alert("ログアウトに失敗しました。時間をおいて再度お試しください。");
+        }
     });
 
     const CHAT_STREAM_PATH = "/user/api/chat/stream";
@@ -156,11 +292,9 @@
         }
 
         // 回答用の吹き出しを先に作り、トークンを追記していく
-        const wrap = el("div");
-        wrap.appendChild(el("strong", "回答"));
-        const answerP = el("p", "");
-        wrap.appendChild(answerP);
+        const {wrap, bubble, contentP: answerP} = createMessage("assistant", "");
         document.getElementById("messages").appendChild(wrap);
+        scrollMessagesToBottom();
 
         let stashedEvidences = []; // meta で来た根拠は done / error まで描画しない
         let receivedText = "";
@@ -169,7 +303,8 @@
         const renderEvidencesOnce = (evidences) => {
             if (evidencesRendered) return;
             evidencesRendered = true;
-            (evidences ?? []).forEach((e) => wrap.appendChild(renderEvidence(e)));
+            (evidences ?? []).forEach((e) => bubble.appendChild(renderEvidence(e)));
+            scrollMessagesToBottom();
         };
 
         const handleFrame = (frame) => {
@@ -187,6 +322,7 @@
             } else if (parsed.event === "message") {
                 receivedText += payload.text ?? "";
                 answerP.textContent = receivedText;
+                scrollMessagesToBottom();
             } else if (parsed.event === "error") {
                 finished = true;
                 const msg = payload.message ?? "回答の取得に失敗しました。時間をおいて再度お試しください。";
@@ -245,7 +381,7 @@
         sendButton.disabled = false;
     });
 
-
+    showEmptyState();
     loadConversations();
 </script>
 </body>
