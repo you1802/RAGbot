@@ -1,8 +1,14 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/ragdb
-    username: rag
-    password: ${POSTGRES_PASSWORD:ragpass}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/ragdb}
+    username: ${SPRING_DATASOURCE_USERNAME:rag}
+    password: ${SPRING_DATASOURCE_PASSWORD:${POSTGRES_PASSWORD:ragpass}}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 0
+      idle-timeout: 60000
+      max-lifetime: 300000
+      connection-timeout: 30000
   jpa:
     hibernate:
       ddl-auto: validate
@@ -28,4 +34,5 @@ spring:
             model: gemini-embedding-001
             dimensions: 768
 server:
-  port: 8080
+  port: ${PORT:8080}
+  forward-headers-strategy: FRAMEWORK
