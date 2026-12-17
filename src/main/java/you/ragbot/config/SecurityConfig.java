@@ -35,7 +35,6 @@ public class SecurityConfig {
                         .requestMatchers(LOGIN_PAGE, CSS_PATH, JS_PATH).permitAll() // ログインページとJS、CSSは全員許可
                         .requestMatchers("/user/**").hasRole(AUTH_USER) // USER専用ページとapi
                         .requestMatchers("/admin/**").hasRole(AUTH_ADMIN) // ADMIN専用ページとapi
-                        .requestMatchers("/test/**").permitAll() // テスト用あとで削除
                         .anyRequest().denyAll()) //残りは全部拒否
 
                 // ------ ログイン関係の設定 ------
