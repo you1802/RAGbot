@@ -9,7 +9,7 @@
 
 ## デモ
 
-- URL: `[https://ragbot-production-ab984df0.up.railway.app/login](https://ragbot-production-ab984df0.up.railway.app/login)`
+- URL: [https://ragbot-production-ab984df0.up.railway.app/login](https://ragbot-production-ab984df0.up.railway.app/login)
 - デモ用アカウント（USER ロール、アップロード・削除不可）:
   ユーザー名 `demo` / パスワード `demo`
 - ホスティング: Railway（アプリ）+ Neon（PostgreSQL）
@@ -17,6 +17,15 @@
 無料枠の上限に達している時間帯は、利用上限のメッセージが表示される場合があります。
 また、しばらくアクセスがないとスリープするため、最初の表示に少し時間がかかる場合があります。
 
+## デモ動画
+音声はありません。動画の流れは
+- USER権限でログイン、質問->追質問
+- ADMIN権限でログイン、書類のアップロード
+- USER権限でログイン、新しい書類に関する質問->追質問。その後に別の会話で書類にない質問
+
+となっています。
+
+https://github.com/user-attachments/assets/f8cf3c94-b5ac-4707-9414-b13699751113
 
 ## できること
 
